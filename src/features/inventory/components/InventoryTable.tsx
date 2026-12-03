@@ -322,16 +322,9 @@ export const InventoryTable: FC<Props> = ({
                     <td style={{ ...tdBase, textAlign: 'center' }}>
                       <span
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          padding: '2px 7px',
-                          borderRadius: 6,
-                          fontSize: 10.5,
+                          fontSize: 12,
                           fontWeight: 600,
-                          backgroundColor: badge.bg,
                           color: badge.color,
-                          border: `1px solid ${badge.border}`,
                           whiteSpace: 'nowrap',
                         }}
                       >

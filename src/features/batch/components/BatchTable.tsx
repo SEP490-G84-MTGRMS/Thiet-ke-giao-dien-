@@ -4,7 +4,6 @@ import {
   ArrowUpDown,
   PackageOpen,
   Eye,
-  AlertTriangle,
   ClipboardCheck,
   ChefHat,
 } from 'lucide-react';
@@ -212,14 +211,13 @@ export const BatchTable: FC<BatchTableProps> = ({
 
   const tableColGroup = (
     <colgroup>
-      <col style={{ width: '18%' }} />
-      <col style={{ width: '13%' }} />
-      <col style={{ width: '10%' }} />
-      <col style={{ width: '10%' }} />
+      <col style={{ width: '20%' }} />
       <col style={{ width: '14%' }} />
       <col style={{ width: '12%' }} />
-      <col style={{ width: '11%' }} />
+      <col style={{ width: '16%' }} />
+      <col style={{ width: '13%' }} />
       <col style={{ width: '12%' }} />
+      <col style={{ width: '13%' }} />
     </colgroup>
   );
 
@@ -249,45 +247,6 @@ export const BatchTable: FC<BatchTableProps> = ({
       >
         {s.label}
       </span>
-    );
-  };
-
-  const renderDaysLeft = (days: number, expiryDate?: string, status?: BatchStatus) => {
-    if (days >= 9999 || !expiryDate || expiryDate === '—') {
-      return (
-        <span style={{ color: '#94a3b8', fontWeight: 600, fontFamily: 'monospace' }}>—</span>
-      );
-    }
-    if (days < 0 || status === 'Expired') {
-      return (
-        <span
-          style={{
-            color: '#e11d48',
-            fontWeight: 800,
-            fontFamily: 'monospace',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 3,
-          }}
-        >
-          <AlertTriangle size={12} color="#e11d48" />
-          {days}
-        </span>
-      );
-    }
-    // Màu theo Status BE (ngưỡng NearExpiryThresholdDays từng SP) — không hardcode 30 ngày
-    if (status === 'Critical') {
-      return (
-        <span style={{ color: '#d97706', fontWeight: 800, fontFamily: 'monospace' }}>{days}</span>
-      );
-    }
-    if (status === 'Warning') {
-      return (
-        <span style={{ color: '#2563eb', fontWeight: 700, fontFamily: 'monospace' }}>{days}</span>
-      );
-    }
-    return (
-      <span style={{ color: '#334155', fontWeight: 600, fontFamily: 'monospace' }}>{days}</span>
     );
   };
 
@@ -336,7 +295,6 @@ export const BatchTable: FC<BatchTableProps> = ({
             <tr>
               <SortTh field="batchCode" label="Mã lô" />
               <SortTh field="expiryDate" label="Hạn dùng" align="center" />
-              <SortTh field="daysLeft" label="Còn (ngày)" align="right" />
               <th
                 style={{ ...thBaseStyle, textAlign: 'center' }}
                 title="Đơn vị nhập (purchase UoM)"
@@ -367,7 +325,7 @@ export const BatchTable: FC<BatchTableProps> = ({
             {sortedBatches.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={7}
                   style={{
                     padding: '48px 16px',
                     textAlign: 'center',
@@ -436,10 +394,6 @@ export const BatchTable: FC<BatchTableProps> = ({
 
                     <td style={{ textAlign: 'center', fontWeight: 600, color: row.expiryDate === '—' ? '#94a3b8' : '#1e293b' }}>
                       {row.expiryDate || '—'}
-                    </td>
-
-                    <td style={{ textAlign: 'right' }}>
-                      {renderDaysLeft(row.daysLeft, row.expiryDate, row.status)}
                     </td>
 
                     {(() => {
