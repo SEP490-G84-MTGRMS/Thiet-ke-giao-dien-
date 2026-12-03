@@ -1,6 +1,7 @@
 import { buildCoreSeed } from './seed/core';
 
 const STORAGE_KEY = 'mtgrms_demo_db_v2';
+const CURRENT_SEED_VERSION = 3;
 
 export type DemoDb = Record<string, any[]> & {
   _meta?: {
@@ -19,7 +20,7 @@ export function registerSeed(contributor: SeedContributor) {
 export function buildSeed(): DemoDb {
   const db: DemoDb = {
     _meta: {
-      version: 1,
+      version: CURRENT_SEED_VERSION,
       seededAt: new Date().toISOString(),
     } as any,
     ...buildCoreSeed(),
@@ -44,7 +45,7 @@ export function getDb(): DemoDb {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DemoDb;
-      if (parsed && typeof parsed === 'object') {
+      if (parsed && typeof parsed === 'object' && parsed._meta?.version === CURRENT_SEED_VERSION) {
         // Ensure any newly added seed collections exist
         const fresh = buildSeed();
         for (const [key, val] of Object.entries(fresh)) {

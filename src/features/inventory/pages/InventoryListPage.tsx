@@ -43,7 +43,14 @@ export const InventoryListPage: FC = () => {
   const [applied, setApplied] = useState<InventoryFilterState>(() => ({
     ...DEFAULT_INVENTORY_FILTERS,
     branchId: scopedBranchId,
+    pageSize: 15,
   }));
+
+  useEffect(() => {
+    if (![15, 20, 30, 50].includes(applied.pageSize)) {
+      setApplied((prev) => ({ ...prev, pageSize: 15, pageIndex: 1 }));
+    }
+  }, [applied.pageSize]);
 
   useEffect(() => {
     setApplied((prev) =>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FC, type KeyboardEvent } from 'react';
-import { Search, RotateCcw, Filter, Printer, Building2 } from 'lucide-react';
-import type { BatchBranchOption, BatchFilterState, BatchStatus, UserRole } from '../types/batch.types';
-import { branchApi } from '../../purchase-order/api/branchApi';
+import { Search, RotateCcw, Filter, Printer } from 'lucide-react';
+import type { BatchFilterState, BatchStatus, UserRole } from '../types/batch.types';
 import { productApi } from '../../product/api/productApi';
 
 export type BatchSuggestProduct = { sku: string; productName: string };
@@ -52,16 +51,12 @@ function highlightMatch(text: string, query: string) {
 
 export const BatchFilterBar: FC<BatchFilterBarProps> = ({
   filterInputs,
-  role,
-  employeeBranchId = '',
   suggestionProducts = [],
   onFilterChange,
   onSearch,
   onReset,
   onPrint,
 }) => {
-  const isEmployee = role === 'employee';
-  const [branches, setBranches] = useState<BatchBranchOption[]>([]);
   const [openField, setOpenField] = useState<SuggestField | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -89,34 +84,6 @@ export const BatchFilterBar: FC<BatchFilterBarProps> = ({
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { items } = await branchApi.getBranches({
-          keyword: '',
-          branchCode: 'all',
-          status: 'all',
-          pageIndex: 1,
-          pageSize: 100,
-        });
-        if (cancelled) return;
-        setBranches(
-          items.map((b) => ({
-            id: b.id,
-            name: b.name,
-            code: b.code,
-          }))
-        );
-      } catch {
-        if (!cancelled) setBranches([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpenField(null);
@@ -127,12 +94,6 @@ export const BatchFilterBar: FC<BatchFilterBarProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  const employeeBranchName =
-    branches.find((b) => b.id === employeeBranchId)?.name ||
-    branches.find((b) => b.code === employeeBranchId)?.name ||
-    employeeBranchId ||
-    'Chi nhánh được phân công';
 
   const buildSuggestions = useCallback((field: SuggestField, query: string): Suggestion[] => {
     const trimmed = query.trim().toLowerCase();
@@ -495,57 +456,6 @@ export const BatchFilterBar: FC<BatchFilterBarProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <label
-              htmlFor="batch-branch"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#475569',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Building2 size={13} color="#64748b" />
-              Chi nhánh:
-            </label>
-            {isEmployee ? (
-              <div
-                className="so-list-filter-input"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  height: 32,
-                  padding: '0 10px',
-                  backgroundColor: '#f1f5f9',
-                  fontWeight: 700,
-                  fontSize: 12.5,
-                  minWidth: 140,
-                }}
-                title="Nhân viên chỉ xem dữ liệu chi nhánh được phân công"
-              >
-                {employeeBranchName}
-              </div>
-            ) : (
-              <select
-                id="batch-branch"
-                className={`so-list-filter-select ${filterInputs.branchId !== 'ALL' ? 'so-list-filter-select--active' : ''}`}
-                value={filterInputs.branchId}
-                onChange={(e) => onFilterChange('branchId', e.target.value)}
-                style={{ height: 32, minWidth: 160, fontSize: 12.5, fontWeight: 600 }}
-              >
-                <option value="ALL">Tất cả chi nhánh</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.code ? `${b.code} — ${b.name}` : b.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <label
               htmlFor="batch-status"

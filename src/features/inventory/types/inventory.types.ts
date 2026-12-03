@@ -65,7 +65,7 @@ export const DEFAULT_INVENTORY_FILTERS: InventoryFilterState = {
   location: '',
   stockStatus: '',
   pageIndex: 1,
-  pageSize: 10,
+  pageSize: 15,
 };
 
 export interface InventoryKpiSummary {

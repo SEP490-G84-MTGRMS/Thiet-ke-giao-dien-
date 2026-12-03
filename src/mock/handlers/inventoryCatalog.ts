@@ -385,6 +385,7 @@ register('DELETE', '/categories/:id', ({ params }) => {
 // ============================================================================
 
 function filterProducts(ctx: MockRequestContext) {
+  const branchId = getQueryParam(ctx, 'BranchId', 'branchId');
   const searchTerm = getQueryParam(ctx, 'SearchTerm', 'searchTerm');
   const skus = getQueryArray(ctx, 'Skus', 'skus');
   const names = getQueryArray(ctx, 'Names', 'names');
@@ -401,9 +402,53 @@ function filterProducts(ctx: MockRequestContext) {
         : []
   );
 
+  const isBranchScoped = Boolean(branchId && branchId !== 'ALL');
+  const branchStoreProductMap = isBranchScoped
+    ? new Map(
+        list<any>('storeProducts')
+          .filter((sp) => sp.branchId === branchId)
+          .map((sp) => [sp.productId, sp])
+      )
+    : null;
+
   return list<any>('products')
-    .filter((p) => !p.isDeleted)
-    .map(mapProductToDto)
+    .filter((p) => !p.isDeleted && (!branchStoreProductMap || branchStoreProductMap.has(p.id)))
+    .map((p) => {
+      const dto = mapProductToDto(p);
+      if (!branchStoreProductMap) return dto;
+      const sp = branchStoreProductMap.get(p.id);
+      if (!sp) return dto;
+
+      const branchUnitPrices =
+        Array.isArray(sp.unitPrices) && sp.unitPrices.length > 0
+          ? sp.unitPrices.map((u: any, idx: number) => {
+              const masterUnit = dto.unitPrices.find(
+                (mu: any) =>
+                  (u.unitId && mu.id === u.unitId) ||
+                  String(mu.unitName || '').toLowerCase() === String(u.unitName || '').toLowerCase()
+              );
+              return {
+                id: u.unitId || masterUnit?.id || `${p.id}-bu-${idx}`,
+                productId: p.id,
+                unitName: u.unitName || masterUnit?.unitName || dto.baseUnit,
+                conversionRate: Number(u.conversionRate ?? masterUnit?.conversionRate ?? 1) || 1,
+                price: Number(u.price ?? 0),
+                barcode: masterUnit?.barcode ?? null,
+                isBaseUnit: Boolean(u.isBaseUnit),
+                isPurchaseUnit: Boolean(masterUnit?.isPurchaseUnit),
+              };
+            })
+          : dto.unitPrices;
+
+      return {
+        ...dto,
+        name: sp.name || dto.name,
+        sellingPrice: Number(sp.retailPrice ?? 0),
+        costPrice: sp.costPrice != null ? Number(sp.costPrice) : 0,
+        status: normalizeProductStatus(sp.status),
+        unitPrices: branchUnitPrices,
+      };
+    })
     .filter((p) => {
       if (allCats.size > 0 && !allCats.has(p.categoryId)) return false;
       if (status && status.toUpperCase() !== 'ALL') {
@@ -422,7 +467,13 @@ function filterProducts(ctx: MockRequestContext) {
         if (!hit) return false;
       }
       return true;
-    });
+    })
+    .sort((a, b) =>
+      (a.productCode || '').localeCompare(b.productCode || '', undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
 }
 
 register('GET', '/products/export-excel', (ctx) => {
@@ -1273,7 +1324,6 @@ register('POST', '/branches/:branchId/products', ({ params, body }) => {
         : [];
 
   const existing = list<any>('storeProducts').filter((sp) => sp.branchId === branchId);
-  const supLinks = list<any>('supplierProducts');
   const allUnits = list<any>('productUnits');
   let assignedCount = 0;
 
@@ -1282,17 +1332,11 @@ register('POST', '/branches/:branchId/products', ({ params, body }) => {
     const product = find<any>('products', entry.productId);
     if (!product || product.isDeleted) continue;
 
-    const pSupLinks = supLinks.filter((sl) => sl.productId === product.id);
-    const chosenLink =
-      (entry.supplierId ? pSupLinks.find((sl) => sl.supplierId === entry.supplierId) : undefined) ||
-      pSupLinks.find((sl) => sl.isPrimarySupplier) ||
-      pSupLinks[0];
-    const sup = chosenLink
-      ? find<any>('suppliers', chosenLink.supplierId)
-      : list<any>('suppliers')[0];
     const units = allUnits.filter((u) => u.productId === product.id);
     const purchaseUnit = units.find((u) => u.isPurchaseUnit) || units[0];
 
+    // Copy basic master fields + source selling price; stock/cost start at 0 and status defaults to Inactive
+    const defaultRetailPrice = Number(product.sellingPrice ?? product.retailPrice ?? 0);
     insert('storeProducts', {
       id: `sp-${branchId}-${product.id}`,
       branchId: branch.id,
@@ -1310,40 +1354,32 @@ register('POST', '/branches/:branchId/products', ({ params, body }) => {
       stockUnit: product.baseUnit,
       purchaseToStockRate: purchaseUnit?.conversionRate || 1,
       imageUrl: product.imageUrl ?? undefined,
-      retailPrice: Number(product.sellingPrice ?? product.retailPrice ?? 0),
-      costPrice: Number(chosenLink?.costPrice ?? product.costPrice ?? 0),
-      averageCost: Number(chosenLink?.costPrice ?? product.costPrice ?? 0),
-      minOrderQuantity: Number(chosenLink?.minOrderQuantity ?? 1),
+      retailPrice: defaultRetailPrice,
+      costPrice: 0,
+      averageCost: 0,
+      minOrderQuantity: 1,
       currentStock: 0,
-      minStockLevel: Number(product.minStock ?? product.minStockThreshold ?? 15),
-      supplierId: sup?.id || '',
-      primarySupplierCode: sup?.code || '',
-      primarySupplierName: sup?.name || '',
-      isPrimarySupplier: true,
-      hasActiveSupplierSource: true,
+      minStockLevel: 0,
+      supplierId: '',
+      primarySupplierCode: '',
+      primarySupplierName: '',
+      isPrimarySupplier: false,
+      hasActiveSupplierSource: false,
       lostSupplierSource: false,
-      suppliers: pSupLinks.map((s) => ({
-        supplierId: s.supplierId,
-        supplierCode: s.supplierCode,
-        supplierName: s.supplierName,
-        costPrice: s.costPrice,
-        minOrderQuantity: s.minOrderQuantity,
-        isPrimarySupplier: s.isPrimarySupplier,
-        deliveryUoM: s.deliveryUoM,
-      })),
-      supplierCount: pSupLinks.length || 1,
-      status: 'Active',
-      shelfLocation: 'Kệ mới',
+      suppliers: [],
+      supplierCount: 0,
+      status: 'Inactive',
+      shelfLocation: '',
       assignedDate: new Date().toISOString().slice(0, 10),
       unitPrices: units.map((u) => ({
         unitId: u.id,
         unitName: u.unitName,
         conversionRate: u.conversionRate,
-        price: u.price,
+        price: Number(u.price ?? 0),
         isBaseUnit: u.isBaseUnit,
       })),
       allowRepack: Boolean(product.allowRepack),
-      processedSellingPricePerKg: product.processedSellingPricePerKg ?? null,
+      processedSellingPricePerKg: null,
     });
     assignedCount += 1;
   }
@@ -1363,10 +1399,17 @@ register('PUT', '/branches/:branchId/products/:productId', ({ params, body }) =>
 
   const oldPrice = Number(sp.retailPrice ?? 0);
   const newPrice = body?.retailPrice !== undefined ? Number(body.retailPrice) : oldPrice;
+  const nextUnitPrices =
+    body?.unitPrices !== undefined
+      ? body.unitPrices
+      : body?.retailPrice !== undefined && Array.isArray(sp.unitPrices)
+        ? sp.unitPrices.map((u: any) => (u.isBaseUnit ? { ...u, price: newPrice } : u))
+        : sp.unitPrices;
 
   const updated = update<any>('storeProducts', sp.id, {
+    name: typeof body?.name === 'string' && body.name.trim() ? body.name.trim() : sp.name,
     retailPrice: newPrice,
-    unitPrices: body?.unitPrices !== undefined ? body.unitPrices : sp.unitPrices,
+    unitPrices: nextUnitPrices,
     status: body?.status ?? sp.status,
     shelfLocation: body?.shelfLocation !== undefined ? body.shelfLocation : sp.shelfLocation,
     processedSellingPricePerKg:
