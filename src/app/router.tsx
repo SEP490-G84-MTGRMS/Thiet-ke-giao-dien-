@@ -42,7 +42,7 @@ import { CustomerManagementPage } from '../features/customer-crm';
 
 // 5. Product Management Feature (FE-01)
 import { ProductSellingPricePage } from '../features/product/pages/ProductSellingPricePage';
-import { ProductListPage, CategoryListPage } from '../features/product';
+import { ProductListPage, ProductionListPage, CategoryListPage } from '../features/product';
 
 // 6. Transfer Feature (FE-15)
 import {
@@ -302,6 +302,10 @@ export const router = createBrowserRouter([
       {
         path: 'products',
         element: <ProductListPage />,
+      },
+      {
+        path: 'productions',
+        element: <ProductionListPage />,
       },
       {
         path: 'selling-prices',

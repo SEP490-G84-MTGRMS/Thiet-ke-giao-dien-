@@ -189,12 +189,14 @@ function mapProductToDto(p: any) {
     taxCategory: p.taxCategory || 'STANDARD',
     eligibleForVatReduction: Boolean(p.eligibleForVatReduction),
     allowRepack: Boolean(p.allowRepack),
+    isRawMaterial: Boolean(p.isRawMaterial),
     sellRawByWeight: Boolean(p.sellRawByWeight),
     processedSellingPricePerKg: p.processedSellingPricePerKg ?? null,
     isBaseUnitPurchaseUnit:
       p.isBaseUnitPurchaseUnit ?? (purchaseUnitRow ? Boolean(purchaseUnitRow.isBaseUnit) : baseUnitRow?.isPurchaseUnit ?? true),
     purchaseUnit: p.purchaseUnit ?? purchaseUnitRow?.unitName ?? p.baseUnit,
     unitPrices: units,
+    comboComponents: Array.isArray(p.comboComponents) ? p.comboComponents : [],
     createdAt: p.createdAt || new Date().toISOString(),
     rawCreatedAt: p.rawCreatedAt || p.createdAt || new Date().toISOString(),
     updatedAt: p.updatedAt ?? null,
@@ -665,6 +667,7 @@ register('POST', '/products/import-excel', async (ctx) => {
 });
 
 register('GET', '/products', (ctx) => {
+  ensureProductionDemoData();
   const pageIndex = getQueryNumber(ctx, 1, 'PageIndex', 'pageIndex', 'page');
   const pageSize = getQueryNumber(ctx, 20, 'PageSize', 'pageSize');
   const filtered = filterProducts(ctx);
@@ -735,7 +738,10 @@ register('POST', '/products', ({ body }) => {
     hasBatches: body?.hasBatches !== false,
     nearExpiryThresholdDays: body?.nearExpiryThresholdDays ?? 30,
     allowRepack: Boolean(body?.allowRepack),
+    isRawMaterial: Boolean(body?.isRawMaterial),
     sellRawByWeight: Boolean(body?.sellRawByWeight),
+    productType: body?.productType || (Array.isArray(body?.comboComponents) && body.comboComponents.length > 0 ? 'MANUFACTURED' : 'STANDARD'),
+    comboComponents: Array.isArray(body?.comboComponents) ? body.comboComponents : [],
     processedSellingPricePerKg: body?.processedSellingPricePerKg ?? null,
     isFavorite: Boolean(body?.isFavorite),
     isBaseUnitPurchaseUnit: body?.isBaseUnitPurchaseUnit ?? true,
@@ -803,8 +809,13 @@ register('PUT', '/products/:id', ({ params, body }) => {
         ? body.nearExpiryThresholdDays
         : existing.nearExpiryThresholdDays,
     allowRepack: body?.allowRepack !== undefined ? Boolean(body.allowRepack) : existing.allowRepack,
+    isRawMaterial:
+      body?.isRawMaterial !== undefined ? Boolean(body.isRawMaterial) : Boolean(existing.isRawMaterial),
     sellRawByWeight:
       body?.sellRawByWeight !== undefined ? Boolean(body.sellRawByWeight) : existing.sellRawByWeight,
+    productType: body?.productType !== undefined ? body.productType : existing.productType,
+    comboComponents:
+      body?.comboComponents !== undefined ? body.comboComponents : existing.comboComponents ?? [],
     processedSellingPricePerKg:
       body?.processedSellingPricePerKg !== undefined
         ? body.processedSellingPricePerKg
@@ -1990,6 +2001,7 @@ register('GET', '/inventory/:productId/batches', (ctx) => {
 });
 
 register('GET', '/inventory', (ctx) => {
+  ensureProductionDemoData();
   const skus = getQueryArray(ctx, 'skus');
   const names = getQueryArray(ctx, 'names');
   const branchCodes = getQueryArray(ctx, 'branchCodes');
@@ -2837,4 +2849,726 @@ register('POST', '/stocktakes/:id/create-return', ({ params, body }) => {
 
   const createdReturnId = `sr-stk-${Date.now()}`;
   return ok([{ id: createdReturnId }], 'Đã tạo phiếu trả hàng NCC từ phiếu kiểm kê.');
+});
+
+// ============================================================================
+// 9. productionApi.ts (/productions — Sản xuất: +tồn thành phẩm, -tồn nguyên liệu)
+// ============================================================================
+
+function ensureProductionDemoData() {
+  const products = list<any>('products');
+  if (products.some((p) => p.id === 'prod-sx-duahau-khay')) {
+    return;
+  }
+
+  const branches = list<any>('branches');
+  const q1 = branches.find((b) => b.code === 'CN-Q1') || branches[0];
+  const q7 = branches.find((b) => b.code === 'CN-Q7') || branches[1];
+  const wh = branches.find((b) => b.code === 'KHO-TT') || branches[2];
+  const catFresh =
+    list<any>('categories').find((c) => c.code === 'ĐONGLANH') ||
+    list<any>('categories')[0];
+  const catId = catFresh?.id || 'c1000000-0000-4000-8000-000000000008';
+  const catName = catFresh?.name || 'Thực phẩm mát & Đông lạnh';
+  const nowIso = new Date().toISOString();
+
+  const seedDefs: Array<{
+    id: string;
+    code: string;
+    name: string;
+    unit: string;
+    cost: number;
+    sell: number;
+    isRawMaterial: boolean;
+    sellRawByWeight: boolean;
+    productType: string;
+    stockByBranch: Record<string, number>;
+    comboComponents?: any[];
+  }> = [
+    {
+      id: 'prod-nl-khay-vua',
+      code: 'NL-KHAY-VUA',
+      name: 'Khay Xốp cỡ vừa',
+      unit: 'cái',
+      cost: 1000,
+      sell: 2000,
+      isRawMaterial: true,
+      sellRawByWeight: false,
+      productType: 'STANDARD',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 50 } : {}),
+        ...(q7 ? { [q7.id]: 40 } : {}),
+        ...(wh ? { [wh.id]: 200 } : {}),
+      },
+    },
+    {
+      id: 'prod-nl-dua-hau',
+      code: 'NL-DUA-HAU',
+      name: 'Dưa hấu táo mini Hàn Quốc',
+      unit: 'kg',
+      cost: 32000,
+      sell: 45000,
+      isRawMaterial: true,
+      sellRawByWeight: true,
+      productType: 'STANDARD',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 7.5 } : {}),
+        ...(q7 ? { [q7.id]: 12 } : {}),
+        ...(wh ? { [wh.id]: 40 } : {}),
+      },
+    },
+    {
+      id: 'prod-nl-thit-heo',
+      code: 'NL-THIT-HEO',
+      name: 'Thịt heo xay tươi',
+      unit: 'kg',
+      cost: 120000,
+      sell: 145000,
+      isRawMaterial: true,
+      sellRawByWeight: true,
+      productType: 'STANDARD',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 15 } : {}),
+        ...(q7 ? { [q7.id]: 8 } : {}),
+        ...(wh ? { [wh.id]: 30 } : {}),
+      },
+    },
+    {
+      id: 'prod-nl-gia-vi',
+      code: 'NL-GIA-VI',
+      name: 'Gói gia vị ướp thịt 50g',
+      unit: 'gói',
+      cost: 8000,
+      sell: 12000,
+      isRawMaterial: true,
+      sellRawByWeight: false,
+      productType: 'STANDARD',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 40 } : {}),
+        ...(q7 ? { [q7.id]: 25 } : {}),
+        ...(wh ? { [wh.id]: 100 } : {}),
+      },
+    },
+    {
+      id: 'prod-nl-mang-boc',
+      code: 'NL-MANG-BOC',
+      name: 'Màng bọc thực phẩm cắt sẵn',
+      unit: 'tờ',
+      cost: 500,
+      sell: 1000,
+      isRawMaterial: true,
+      sellRawByWeight: false,
+      productType: 'STANDARD',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 0 } : {}),
+        ...(q7 ? { [q7.id]: 100 } : {}),
+        ...(wh ? { [wh.id]: 500 } : {}),
+      },
+    },
+    {
+      id: 'prod-nl-xoai-cat',
+      code: 'NL-XOAI-CAT',
+      name: 'Xoài cát Hòa Lộc nguyên trái',
+      unit: 'kg',
+      cost: 45000,
+      sell: 65000,
+      isRawMaterial: true,
+      sellRawByWeight: true,
+      productType: 'STANDARD',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 10 } : {}),
+        ...(q7 ? { [q7.id]: 6 } : {}),
+        ...(wh ? { [wh.id]: 25 } : {}),
+      },
+    },
+    {
+      id: 'prod-sx-duahau-khay',
+      code: 'SX-DUAHAU-KHAY',
+      name: 'Dưa hấu gọt sẵn đóng khay 300g',
+      unit: 'Khay',
+      cost: 10600,
+      sell: 25000,
+      isRawMaterial: false,
+      sellRawByWeight: false,
+      productType: 'MANUFACTURED',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 5 } : {}),
+        ...(q7 ? { [q7.id]: 4 } : {}),
+      },
+      comboComponents: [
+        {
+          id: 'bom-dh-1',
+          productId: 'prod-nl-khay-vua',
+          productCode: 'NL-KHAY-VUA',
+          productName: 'Khay Xốp cỡ vừa',
+          quantity: 1,
+          costPrice: 1000,
+          sellingPrice: 2000,
+        },
+        {
+          id: 'bom-dh-2',
+          productId: 'prod-nl-dua-hau',
+          productCode: 'NL-DUA-HAU',
+          productName: 'Dưa hấu táo mini Hàn Quốc',
+          quantity: 0.3,
+          costPrice: 32000,
+          sellingPrice: 45000,
+        },
+      ],
+    },
+    {
+      id: 'prod-sx-thit-uop',
+      code: 'SX-THIT-UOP',
+      name: 'Thịt heo ướp gia vị khay 500g',
+      unit: 'Khay',
+      cost: 69000,
+      sell: 89000,
+      isRawMaterial: false,
+      sellRawByWeight: false,
+      productType: 'MANUFACTURED',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 8 } : {}),
+        ...(q7 ? { [q7.id]: 3 } : {}),
+      },
+      comboComponents: [
+        {
+          id: 'bom-tu-1',
+          productId: 'prod-nl-khay-vua',
+          productCode: 'NL-KHAY-VUA',
+          productName: 'Khay Xốp cỡ vừa',
+          quantity: 1,
+          costPrice: 1000,
+          sellingPrice: 2000,
+        },
+        {
+          id: 'bom-tu-2',
+          productId: 'prod-nl-thit-heo',
+          productCode: 'NL-THIT-HEO',
+          productName: 'Thịt heo xay tươi',
+          quantity: 0.5,
+          costPrice: 120000,
+          sellingPrice: 145000,
+        },
+        {
+          id: 'bom-tu-3',
+          productId: 'prod-nl-gia-vi',
+          productCode: 'NL-GIA-VI',
+          productName: 'Gói gia vị ướp thịt 50g',
+          quantity: 1,
+          costPrice: 8000,
+          sellingPrice: 12000,
+        },
+      ],
+    },
+    {
+      id: 'prod-sx-xoai-khay',
+      code: 'SX-XOAI-KHAY',
+      name: 'Xoài cát gọt sẵn bọc màng 400g',
+      unit: 'Khay',
+      cost: 19500,
+      sell: 39000,
+      isRawMaterial: false,
+      sellRawByWeight: false,
+      productType: 'MANUFACTURED',
+      stockByBranch: {
+        ...(q1 ? { [q1.id]: 0 } : {}),
+        ...(q7 ? { [q7.id]: 2 } : {}),
+      },
+      comboComponents: [
+        {
+          id: 'bom-xk-1',
+          productId: 'prod-nl-khay-vua',
+          productCode: 'NL-KHAY-VUA',
+          productName: 'Khay Xốp cỡ vừa',
+          quantity: 1,
+          costPrice: 1000,
+          sellingPrice: 2000,
+        },
+        {
+          id: 'bom-xk-2',
+          productId: 'prod-nl-xoai-cat',
+          productCode: 'NL-XOAI-CAT',
+          productName: 'Xoài cát Hòa Lộc nguyên trái',
+          quantity: 0.4,
+          costPrice: 45000,
+          sellingPrice: 65000,
+        },
+        {
+          id: 'bom-xk-3',
+          productId: 'prod-nl-mang-boc',
+          productCode: 'NL-MANG-BOC',
+          productName: 'Màng bọc thực phẩm cắt sẵn',
+          quantity: 1,
+          costPrice: 500,
+          sellingPrice: 1000,
+        },
+      ],
+    },
+  ];
+
+  const existingIds = new Set(products.map((p) => p.id));
+  const storeProducts = list<any>('storeProducts');
+  const existingSpKeys = new Set(storeProducts.map((sp) => `${sp.branchId}::${sp.productId}`));
+
+  for (const def of seedDefs) {
+    if (!existingIds.has(def.id)) {
+      insert<any>('products', {
+        id: def.id,
+        productId: def.id,
+        productCode: def.code,
+        sku: def.code,
+        barcode: `893990${def.code.replace(/[^A-Z0-9]/g, '').slice(-6)}`,
+        name: def.name,
+        categoryId: catId,
+        categoryName: catName,
+        baseUnit: def.unit,
+        unitName: def.unit,
+        sellingPrice: def.sell,
+        retailPrice: def.sell,
+        basePrice: def.sell,
+        price: def.sell,
+        costPrice: def.cost,
+        importPrice: def.cost,
+        minStock: 5,
+        minStockThreshold: 5,
+        maxStock: 500,
+        vatRate: 5,
+        taxCategory: 'STANDARD',
+        eligibleForVatReduction: false,
+        status: 'Active',
+        isActive: true,
+        isSelling: true,
+        imageUrl: null,
+        imageUrls: [],
+        description: def.isRawMaterial
+          ? 'Hàng nguyên liệu dùng cho sản xuất / chế biến.'
+          : 'Sản phẩm tự sản xuất từ nguyên liệu tại cửa hàng.',
+        internalNote: null,
+        hasBatches: false,
+        nearExpiryThresholdDays: 30,
+        allowRepack: false,
+        isRawMaterial: def.isRawMaterial,
+        sellRawByWeight: def.sellRawByWeight,
+        productType: def.productType,
+        comboComponents: def.comboComponents || [],
+        processedSellingPricePerKg: null,
+        isFavorite: false,
+        isBaseUnitPurchaseUnit: true,
+        purchaseUnit: def.unit,
+        units: [],
+        createdAt: nowIso,
+      });
+
+      insert<any>('productUnits', {
+        id: `pu-${def.id}-base`,
+        productId: def.id,
+        unitName: def.unit,
+        conversionRate: 1,
+        price: def.sell,
+        barcode: null,
+        isBaseUnit: true,
+        isPurchaseUnit: true,
+        createdAt: nowIso,
+        updatedAt: null,
+      });
+    }
+
+    for (const [bId, stock] of Object.entries(def.stockByBranch)) {
+      const spKey = `${bId}::${def.id}`;
+      if (existingSpKeys.has(spKey)) continue;
+      const br = branches.find((b) => b.id === bId);
+      insert<any>('storeProducts', {
+        id: `sp-seed-${bId.slice(-4)}-${def.id}`,
+        branchId: bId,
+        branchCode: br?.code || '',
+        branchName: br?.name || 'Chi nhánh',
+        productId: def.id,
+        sku: def.code,
+        barcode: '',
+        name: def.name,
+        category: catName,
+        unit: def.unit,
+        stockUnit: def.unit,
+        purchaseToStockRate: 1,
+        imageUrl: null,
+        retailPrice: def.sell,
+        costPrice: def.cost,
+        averageCost: def.cost,
+        currentStock: stock,
+        minStockLevel: 5,
+        status: 'Active',
+        shelfLocation: def.isRawMaterial ? 'Kho nguyên liệu' : 'Quầy chế biến',
+        assignedDate: nowIso.slice(0, 10),
+        createdAt: nowIso,
+      });
+      existingSpKeys.add(spKey);
+    }
+  }
+
+  // Seed 2 phiếu sản xuất mẫu nếu chưa có phiếu nào
+  const existingOrders = list<any>('productionOrders');
+  if (existingOrders.length === 0 && q1) {
+    const yesterday = new Date(Date.now() - 86400000).toISOString();
+    insert<any>('productionOrders', {
+      id: 'prod-order-seed-001',
+      code: 'SX-20261202-001',
+      productId: 'prod-sx-duahau-khay',
+      productCode: 'SX-DUAHAU-KHAY',
+      productName: 'Dưa hấu gọt sẵn đóng khay 300g',
+      baseUnit: 'Khay',
+      branchId: q1.id,
+      branchName: q1.name,
+      quantity: 5,
+      productStockBefore: 0,
+      productStockAfter: 5,
+      totalCost: 53000,
+      note: 'Đợt gọt sáng trưng bày quầy mát',
+      status: 'Completed',
+      createdBy: 'Trần Minh Chủ Tiệm',
+      createdAt: yesterday,
+      components: [
+        {
+          productId: 'prod-nl-khay-vua',
+          productCode: 'NL-KHAY-VUA',
+          productName: 'Khay Xốp cỡ vừa',
+          baseUnit: 'cái',
+          perUnitQty: 1,
+          requiredQty: 5,
+          stockBefore: 55,
+          stockAfter: 50,
+          costPrice: 1000,
+        },
+        {
+          productId: 'prod-nl-dua-hau',
+          productCode: 'NL-DUA-HAU',
+          productName: 'Dưa hấu táo mini Hàn Quốc',
+          baseUnit: 'kg',
+          perUnitQty: 0.3,
+          requiredQty: 1.5,
+          stockBefore: 9,
+          stockAfter: 7.5,
+          costPrice: 32000,
+        },
+      ],
+    });
+
+    insert<any>('productionOrders', {
+      id: 'prod-order-seed-002',
+      code: 'SX-20261203-002',
+      productId: 'prod-sx-thit-uop',
+      productCode: 'SX-THIT-UOP',
+      productName: 'Thịt heo ướp gia vị khay 500g',
+      baseUnit: 'Khay',
+      branchId: q1.id,
+      branchName: q1.name,
+      quantity: 8,
+      productStockBefore: 0,
+      productStockAfter: 8,
+      totalCost: 552000,
+      note: 'Đóng khay bán buổi trưa',
+      status: 'Completed',
+      createdBy: 'Trần Minh Chủ Tiệm',
+      createdAt: nowIso,
+      components: [
+        {
+          productId: 'prod-nl-khay-vua',
+          productCode: 'NL-KHAY-VUA',
+          productName: 'Khay Xốp cỡ vừa',
+          baseUnit: 'cái',
+          perUnitQty: 1,
+          requiredQty: 8,
+          stockBefore: 58,
+          stockAfter: 50,
+          costPrice: 1000,
+        },
+        {
+          productId: 'prod-nl-thit-heo',
+          productCode: 'NL-THIT-HEO',
+          productName: 'Thịt heo xay tươi',
+          baseUnit: 'kg',
+          perUnitQty: 0.5,
+          requiredQty: 4,
+          stockBefore: 19,
+          stockAfter: 15,
+          costPrice: 120000,
+        },
+        {
+          productId: 'prod-nl-gia-vi',
+          productCode: 'NL-GIA-VI',
+          productName: 'Gói gia vị ướp thịt 50g',
+          baseUnit: 'gói',
+          perUnitQty: 1,
+          requiredQty: 8,
+          stockBefore: 48,
+          stockAfter: 40,
+          costPrice: 8000,
+        },
+      ],
+    });
+  }
+
+  saveDb();
+}
+
+function getAvailableStockForBranchProduct(branchId: string, productId: string): number {
+  const batches = getAllBatchRecords()
+    .map((r) => normalizeBatchDto(r.raw))
+    .filter((b) => b.branchId === branchId && b.productId === productId);
+
+  if (batches.length > 0) {
+    const physicalQty = batches.reduce((s, b) => s + b.qtyCurrent, 0);
+    const reservedQty = batches.reduce((s, b) => s + b.qtyReserved, 0);
+    const quarantinedQty = batches.reduce((s, b) => s + b.qtyQuarantined, 0);
+    const expiredQty = batches
+      .filter((b) => b.daysLeft <= 0)
+      .reduce((s, b) => s + b.qtyCurrent, 0);
+    return Math.max(0, Math.round((physicalQty - reservedQty - quarantinedQty - expiredQty) * 1000) / 1000);
+  }
+
+  const sp = list<any>('storeProducts').find(
+    (x) => x.branchId === branchId && x.productId === productId
+  );
+  return Math.max(0, Number(sp?.currentStock ?? 0));
+}
+
+function deductBranchProductStock(branchId: string, productId: string, qtyToDeduct: number) {
+  let remaining = qtyToDeduct;
+
+  // 1. Trừ FEFO trên các lô khả dụng nếu sản phẩm đang có lô tại chi nhánh
+  const branchBatches = getAllBatchRecords()
+    .filter((r) => r.raw.branchId === branchId && r.raw.productId === productId)
+    .map((r) => ({ ...r, dto: normalizeBatchDto(r.raw) }))
+    .filter((r) => r.dto.qtyAvailable > 0 && r.dto.daysLeft > 0)
+    .sort((a, b) => a.dto.daysLeft - b.dto.daysLeft);
+
+  for (const b of branchBatches) {
+    if (remaining <= 1e-9) break;
+    const take = Math.min(b.dto.qtyAvailable, remaining);
+    const nextQtyCurrent = Math.max(0, Math.round((b.dto.qtyCurrent - take) * 1000) / 1000);
+    updateBatchRecord(b.raw.id, {
+      qtyCurrent: nextQtyCurrent,
+      quantityOnHand: nextQtyCurrent,
+    });
+    remaining = Math.max(0, Math.round((remaining - take) * 1000) / 1000);
+  }
+
+  // 2. Đồng bộ giảm currentStock trên storeProducts
+  adjustStoreProductStock(branchId, productId, -qtyToDeduct);
+}
+
+function addProducedProductStock(branchId: string, product: any, qtyToAdd: number, unitCost: number) {
+  const sps = list<any>('storeProducts');
+  let sp = sps.find((x) => x.branchId === branchId && x.productId === product.id);
+  const branch = find<any>('branches', branchId);
+
+  if (sp) {
+    sp.currentStock = Math.round((Number(sp.currentStock || 0) + qtyToAdd) * 1000) / 1000;
+    if (unitCost > 0) {
+      sp.costPrice = unitCost;
+      sp.averageCost = unitCost;
+    }
+    sp.updatedAt = new Date().toISOString();
+  } else {
+    sp = insert<any>('storeProducts', {
+      id: `sp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      branchId,
+      branchCode: branch?.code || '',
+      branchName: branch?.name || 'Chi nhánh',
+      productId: product.id,
+      sku: product.productCode || product.sku || '',
+      barcode: product.barcode || '',
+      name: product.name,
+      category: product.categoryName || 'Khác',
+      unit: product.baseUnit || 'Cái',
+      stockUnit: product.baseUnit || 'Cái',
+      purchaseToStockRate: 1,
+      imageUrl: product.imageUrl ?? null,
+      retailPrice: Number(product.sellingPrice ?? product.retailPrice ?? 0),
+      costPrice: unitCost || Number(product.costPrice ?? 0),
+      averageCost: unitCost || Number(product.costPrice ?? 0),
+      currentStock: qtyToAdd,
+      minStockLevel: Number(product.minStock ?? 5),
+      status: 'Active',
+      shelfLocation: 'Khu sản xuất',
+      assignedDate: new Date().toISOString().slice(0, 10),
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  // Nếu sản phẩm đã có lô tại chi nhánh → tạo thêm lô sản xuất mới để GET /inventory phản ánh đúng +qtyToAdd
+  const hasExistingBatches = getAllBatchRecords().some(
+    (r) => r.raw.branchId === branchId && r.raw.productId === product.id
+  );
+  if (hasExistingBatches) {
+    const today = new Date();
+    const expiry = new Date(today.getTime() + 90 * 86400000);
+    insert<any>('extraBatches', {
+      id: `batch-prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      batchCode: `SX-${today.toISOString().slice(0, 10).replace(/-/g, '')}-${String(Math.floor(Math.random() * 900) + 100)}`,
+      productId: product.id,
+      sku: product.productCode || product.sku || '',
+      productName: product.name,
+      categoryName: product.categoryName || 'Khác',
+      branchId,
+      branchName: branch?.name || 'Chi nhánh',
+      mfgDate: today.toISOString().slice(0, 10),
+      expiryDate: expiry.toISOString().slice(0, 10),
+      qtyInitial: qtyToAdd,
+      qtyCurrent: qtyToAdd,
+      qtyReserved: 0,
+      qtyQuarantined: 0,
+      unit: product.baseUnit || 'Cái',
+      stockUnit: product.baseUnit || 'Cái',
+      costPrice: unitCost || Number(product.costPrice ?? 0),
+      status: 'Normal',
+      createdAt: today.toISOString(),
+    });
+  }
+}
+
+register('GET', '/productions', (ctx) => {
+  ensureProductionDemoData();
+  const pageIndex = getQueryNumber(ctx, 1, 'PageIndex', 'pageIndex');
+  const pageSize = getQueryNumber(ctx, 20, 'PageSize', 'pageSize');
+  const searchTerm = getQueryParam(ctx, 'SearchTerm', 'searchTerm');
+  const branchId = getQueryParam(ctx, 'BranchId', 'branchId');
+
+  const orders = [...list<any>('productionOrders')]
+    .filter((o) => {
+      if (branchId && branchId !== 'ALL' && o.branchId !== branchId) return false;
+      if (searchTerm) {
+        const kw = normText(searchTerm);
+        const hit =
+          normText(o.code).includes(kw) ||
+          normText(o.productCode).includes(kw) ||
+          normText(o.productName).includes(kw) ||
+          normText(o.branchName).includes(kw);
+        if (!hit) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+  const paged = paginate(orders, pageIndex, pageSize);
+  return ok({
+    items: paged.items,
+    pageIndex: paged.page,
+    pageSize: paged.pageSize,
+    totalCount: paged.totalItems,
+    totalPages: Math.max(1, Math.ceil(paged.totalItems / paged.pageSize)),
+    hasPreviousPage: paged.page > 1,
+    hasNextPage: paged.page * paged.pageSize < paged.totalItems,
+  });
+});
+
+register('POST', '/productions', ({ body }) => {
+  const productId = String(body?.productId || '').trim();
+  const branchId = String(body?.branchId || '').trim();
+  const quantity = Number(body?.quantity ?? 0);
+  const componentsInput: any[] = Array.isArray(body?.components) ? body.components : [];
+
+  if (!productId) {
+    return fail(400, 'Vui lòng chọn sản phẩm cần sản xuất.', 'MISSING_PRODUCT');
+  }
+  if (!branchId) {
+    return fail(400, 'Vui lòng chọn chi nhánh sản xuất.', 'MISSING_BRANCH');
+  }
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return fail(400, 'Số lượng sản xuất phải lớn hơn 0.', 'INVALID_QUANTITY');
+  }
+  if (componentsInput.length === 0) {
+    return fail(400, 'Sản phẩm chưa có hàng thành phần (nguyên liệu).', 'EMPTY_COMPONENTS');
+  }
+
+  const product = find<any>('products', productId);
+  if (!product || product.isDeleted) {
+    return fail(404, 'Không tìm thấy sản phẩm sản xuất.', 'PRODUCT_NOT_FOUND');
+  }
+  const branch = find<any>('branches', branchId);
+  if (!branch) {
+    return fail(404, 'Không tìm thấy chi nhánh.', 'BRANCH_NOT_FOUND');
+  }
+
+  // Bước 1: Kiểm tra tồn kho khả dụng của TẤT CẢ hàng thành phần trước khi trừ
+  const plannedComponents: any[] = [];
+  const shortages: string[] = [];
+
+  for (const c of componentsInput) {
+    const compProduct = find<any>('products', c.productId);
+    const perUnitQty = Number(c.perUnitQty ?? c.quantity ?? 0);
+    if (!Number.isFinite(perUnitQty) || perUnitQty <= 0) {
+      return fail(400, 'Định mức hàng thành phần phải lớn hơn 0.', 'INVALID_COMPONENT_QTY');
+    }
+    const requiredQty = Math.round(perUnitQty * quantity * 1000) / 1000;
+    const stockBefore = getAvailableStockForBranchProduct(branchId, c.productId);
+    const code = c.productCode || compProduct?.productCode || compProduct?.sku || '—';
+    const name = c.productName || compProduct?.name || 'Thành phần';
+    const unit = c.baseUnit || compProduct?.baseUnit || 'Cái';
+    const costPrice = Number(c.costPrice ?? compProduct?.costPrice ?? 0);
+
+    if (requiredQty > stockBefore + 1e-9) {
+      shortages.push(`${code} - ${name} (cần ${requiredQty}, tồn ${stockBefore})`);
+    }
+
+    plannedComponents.push({
+      productId: c.productId,
+      productCode: code,
+      productName: name,
+      baseUnit: unit,
+      perUnitQty,
+      requiredQty,
+      stockBefore,
+      stockAfter: Math.max(0, Math.round((stockBefore - requiredQty) * 1000) / 1000),
+      costPrice,
+    });
+  }
+
+  if (shortages.length > 0) {
+    return fail(
+      400,
+      `Không đủ tồn kho nguyên liệu để sản xuất: ${shortages.join('; ')}.`,
+      'INSUFFICIENT_STOCK'
+    );
+  }
+
+  // Bước 2: Trừ tồn kho các hàng nguyên liệu & tăng tồn kho sản phẩm đã sản xuất
+  const productStockBefore = getAvailableStockForBranchProduct(branchId, productId);
+  for (const comp of plannedComponents) {
+    deductBranchProductStock(branchId, comp.productId, comp.requiredQty);
+  }
+
+  const totalCost = Math.round(
+    plannedComponents.reduce((sum, comp) => sum + comp.requiredQty * comp.costPrice, 0)
+  );
+  const unitCost = quantity > 0 ? Math.round(totalCost / quantity) : 0;
+
+  addProducedProductStock(branchId, product, quantity, unitCost);
+  const productStockAfter = Math.round((productStockBefore + quantity) * 1000) / 1000;
+
+  const existingOrders = list<any>('productionOrders');
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const code = `SX-${todayStr}-${String(existingOrders.length + 1).padStart(3, '0')}`;
+
+  const created = insert<any>('productionOrders', {
+    id: `prod-order-${Date.now()}`,
+    code,
+    productId: product.id,
+    productCode: product.productCode || product.sku || '',
+    productName: product.name,
+    baseUnit: product.baseUnit || 'Cái',
+    branchId: branch.id,
+    branchName: branch.name,
+    quantity,
+    productStockBefore,
+    productStockAfter,
+    totalCost,
+    note: String(body?.note || '').trim() || null,
+    status: 'Completed',
+    createdBy: 'Chủ cửa hàng',
+    createdAt: new Date().toISOString(),
+    components: plannedComponents,
+  });
+
+  saveDb();
+  return ok(created, `Đã sản xuất ${quantity} ${product.baseUnit || 'sản phẩm'} "${product.name}" thành công.`);
 });

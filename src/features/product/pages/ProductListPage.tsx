@@ -12,11 +12,15 @@ import {
   Store,
   CheckCircle2,
   Ban,
+  Package,
+  Factory,
 } from 'lucide-react';
 import type { ProductItem, Category, UomConversion } from '../types';
 import { categoryApi } from '../api/categoryApi';
 import { CategoryModal } from '../components/CategoryModal';
 import { ProductFormModal } from '../components/ProductFormModal';
+import { ManufacturedProductFormModal } from '../components/ManufacturedProductFormModal';
+import type { ComponentProductOption } from '../components/ProductComponentsSection';
 import { ProductDetailModal } from '../components/ProductDetailModal';
 import { ProductDeleteConfirmModal } from '../components/ProductDeleteConfirmModal';
 import { ProductImportModal } from '../components/ProductImportModal';
@@ -90,6 +94,7 @@ export const ProductListPage: React.FC = () => {
     useState<MasterProductFilterValues>(DEFAULT_PRODUCT_FILTERS);
   /** Nguồn gợi ý filter — toàn bộ SP, không phụ thuộc trang bảng */
   const [suggestionProducts, setSuggestionProducts] = useState<MasterProductSuggestionSource[]>([]);
+  const [componentProducts, setComponentProducts] = useState<ComponentProductOption[]>([]);
 
   // 1. Tải danh mục thực tế từ backend
   const fetchCategories = useCallback(async () => {
@@ -118,6 +123,19 @@ export const ProductListPage: React.FC = () => {
           productCode: p.productCode || (p as { sku?: string }).sku || p.barcode || '',
           productName: p.name || (p as { productName?: string }).productName || '',
           barcode: p.barcode || '',
+        }))
+      );
+      setComponentProducts(
+        all.map((p) => ({
+          id: p.id,
+          productCode: p.productCode || (p as { sku?: string }).sku || p.barcode || '',
+          productName: p.name || (p as { productName?: string }).productName || '',
+          barcode: p.barcode || '',
+          baseUnit: p.baseUnit || (p as { unitName?: string }).unitName || 'Cái',
+          costPrice: p.costPrice != null ? Number(p.costPrice) : 0,
+          sellingPrice: p.sellingPrice ?? (p as { basePrice?: number }).basePrice ?? 0,
+          isRawMaterial: Boolean(p.isRawMaterial),
+          sellRawByWeight: Boolean(p.sellRawByWeight),
         }))
       );
     } catch (err) {
@@ -252,6 +270,7 @@ export const ProductListPage: React.FC = () => {
               hasBatches: Boolean(p.hasBatches),
               nearExpiryThresholdDays: p.nearExpiryThresholdDays ?? null,
               allowRepack: Boolean((p as { allowRepack?: boolean }).allowRepack),
+              isRawMaterial: Boolean((p as { isRawMaterial?: boolean }).isRawMaterial),
               sellRawByWeight: p.sellRawByWeight ?? true,
               processedSellingPricePerKg:
                 (p as { processedSellingPricePerKg?: number | null }).processedSellingPricePerKg ?? null,
@@ -259,6 +278,7 @@ export const ProductListPage: React.FC = () => {
               isBaseUnitPurchaseUnit,
               purchaseUnit,
               uomConversions,
+              comboComponents: Array.isArray((p as any).comboComponents) ? (p as any).comboComponents : [],
             };
           })
         );
@@ -287,6 +307,8 @@ export const ProductListPage: React.FC = () => {
 
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<ProductItem | null>(null);
+  const [isManufacturedModalOpen, setIsManufacturedModalOpen] = useState(false);
+  const [manufacturedProductToEdit, setManufacturedProductToEdit] = useState<ProductItem | null>(null);
 
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
@@ -299,6 +321,8 @@ export const ProductListPage: React.FC = () => {
   const [isBulkAssigning, setIsBulkAssigning] = useState<boolean>(false);
   const [isBulkEditMenuOpen, setIsBulkEditMenuOpen] = useState<boolean>(false);
   const bulkEditMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isAddProductMenuOpen, setIsAddProductMenuOpen] = useState<boolean>(false);
+  const addProductMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!isBulkEditMenuOpen) return;
@@ -310,6 +334,26 @@ export const ProductListPage: React.FC = () => {
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
   }, [isBulkEditMenuOpen]);
+
+  useEffect(() => {
+    if (!isAddProductMenuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (addProductMenuRef.current && !addProductMenuRef.current.contains(e.target as Node)) {
+        setIsAddProductMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsAddProductMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isAddProductMenuOpen]);
 
   // Delete product modal states
   const [productToDelete, setProductToDelete] = useState<ProductItem | null>(null);
@@ -411,39 +455,47 @@ export const ProductListPage: React.FC = () => {
   const handleSaveProduct = async (
     data: Partial<ProductItem>,
     saveAndAddNew?: boolean,
-    deletedUnitIds?: string[]
+    deletedUnitIds?: string[],
+    editingTarget?: ProductItem | null
   ) => {
+    const targetToEdit = editingTarget !== undefined ? editingTarget : productToEdit;
     try {
-      if (productToEdit) {
+      if (targetToEdit) {
         // Cập nhật sản phẩm qua PUT /api/products/{id}
-        await productApi.updateProduct(productToEdit.id, {
-          name: data.productName || productToEdit.productName,
-          categoryId: data.categoryId || productToEdit.categoryId,
-          sellingPrice: data.sellingPrice ?? productToEdit.sellingPrice,
+        await productApi.updateProduct(targetToEdit.id, {
+          name: data.productName || targetToEdit.productName,
+          categoryId: data.categoryId || targetToEdit.categoryId,
+          sellingPrice: data.sellingPrice ?? targetToEdit.sellingPrice,
           barcode: data.barcode?.trim() || undefined,
-          baseUnit: data.baseUnit?.trim() || productToEdit.baseUnit || 'Cái',
+          baseUnit: data.baseUnit?.trim() || targetToEdit.baseUnit || 'Cái',
           costPrice: data.costPrice,
-          vatRate: data.vatRate ?? productToEdit.vatRate ?? 0,
-          status: data.status ?? productToEdit.status,
+          vatRate: data.vatRate ?? targetToEdit.vatRate ?? 0,
+          status: data.status ?? targetToEdit.status,
           imageUrl: data.imageUrl,
           imageUrls: data.imageUrls || (data.imageUrl ? [data.imageUrl] : []),
           description: data.description,
           internalNote: data.internalNote,
-          isFavorite: data.isFavorite ?? productToEdit.isFavorite,
-          hasBatches: data.hasBatches !== undefined ? data.hasBatches : Boolean(productToEdit.hasBatches),
+          isFavorite: data.isFavorite ?? targetToEdit.isFavorite,
+          hasBatches: data.hasBatches !== undefined ? data.hasBatches : Boolean(targetToEdit.hasBatches),
           nearExpiryThresholdDays:
             data.nearExpiryThresholdDays !== undefined
               ? data.nearExpiryThresholdDays
-              : productToEdit.nearExpiryThresholdDays ?? null,
-          allowRepack: data.allowRepack !== undefined ? data.allowRepack : Boolean(productToEdit.allowRepack),
+              : targetToEdit.nearExpiryThresholdDays ?? null,
+          allowRepack: data.allowRepack !== undefined ? data.allowRepack : Boolean(targetToEdit.allowRepack),
+          isRawMaterial: data.isRawMaterial !== undefined ? data.isRawMaterial : Boolean(targetToEdit.isRawMaterial),
           processedSellingPricePerKg:
             data.processedSellingPricePerKg !== undefined
               ? data.processedSellingPricePerKg
-              : productToEdit.processedSellingPricePerKg ?? null,
-          eligibleForVatReduction: data.eligibleForVatReduction ?? productToEdit.eligibleForVatReduction ?? false,
-          taxCategory: data.taxCategory ?? productToEdit.taxCategory ?? 'STANDARD_1PCT',
-          sellRawByWeight: data.sellRawByWeight ?? productToEdit.sellRawByWeight ?? true,
-          isBaseUnitPurchaseUnit: data.isBaseUnitPurchaseUnit ?? productToEdit.isBaseUnitPurchaseUnit,
+              : targetToEdit.processedSellingPricePerKg ?? null,
+          eligibleForVatReduction: data.eligibleForVatReduction ?? targetToEdit.eligibleForVatReduction ?? false,
+          taxCategory: data.taxCategory ?? targetToEdit.taxCategory ?? 'STANDARD_1PCT',
+          sellRawByWeight: data.sellRawByWeight ?? targetToEdit.sellRawByWeight ?? true,
+          isBaseUnitPurchaseUnit: data.isBaseUnitPurchaseUnit ?? targetToEdit.isBaseUnitPurchaseUnit,
+          comboComponents: data.comboComponents !== undefined ? data.comboComponents : targetToEdit.comboComponents,
+          productType:
+            (data.comboComponents ?? targetToEdit.comboComponents)?.length
+              ? 'MANUFACTURED'
+              : undefined,
         });
 
         // 1. Xóa các đơn vị quy đổi đã bị người dùng gỡ bỏ qua DELETE /api/product-units/{id}
@@ -463,7 +515,7 @@ export const ProductListPage: React.FC = () => {
           for (const uom of validUnits) {
             if (uom.id.startsWith('uom-')) {
               try {
-                await productApi.createProductUnit(productToEdit.id, {
+                await productApi.createProductUnit(targetToEdit.id, {
                   unitName: uom.unitName,
                   conversionRate: uom.conversionRate,
                   price: uom.price,
@@ -495,7 +547,7 @@ export const ProductListPage: React.FC = () => {
         showToast(`Cập nhật hàng hóa "${data.productName}" thành công.`);
         setProducts((prev) =>
           prev.map((p) =>
-            p.id === productToEdit.id
+            p.id === targetToEdit.id
               ? {
                   ...p,
                   ...data,
@@ -505,7 +557,7 @@ export const ProductListPage: React.FC = () => {
               : p
           )
         );
-        if (selectedProduct && selectedProduct.id === productToEdit.id) {
+        if (selectedProduct && selectedProduct.id === targetToEdit.id) {
           setSelectedProduct({
             ...selectedProduct,
             ...data,
@@ -532,11 +584,14 @@ export const ProductListPage: React.FC = () => {
           hasBatches: data.hasBatches ?? false,
           nearExpiryThresholdDays: data.nearExpiryThresholdDays ?? null,
           allowRepack: data.allowRepack ?? false,
+          isRawMaterial: data.isRawMaterial ?? false,
           processedSellingPricePerKg: data.processedSellingPricePerKg ?? null,
           eligibleForVatReduction: data.eligibleForVatReduction ?? false,
           taxCategory: data.taxCategory ?? 'STANDARD_1PCT',
           sellRawByWeight: data.sellRawByWeight ?? true,
           isBaseUnitPurchaseUnit: data.isBaseUnitPurchaseUnit ?? true,
+          comboComponents: data.comboComponents,
+          productType: data.comboComponents?.length ? 'MANUFACTURED' : undefined,
         });
 
         // Thêm các đơn vị quy đổi cho sản phẩm vừa tạo qua POST /api/products/{id}/units
@@ -675,6 +730,7 @@ export const ProductListPage: React.FC = () => {
         hasBatches: product.hasBatches ?? false,
         nearExpiryThresholdDays: product.nearExpiryThresholdDays ?? null,
         allowRepack: product.allowRepack ?? false,
+        isRawMaterial: product.isRawMaterial ?? false,
         processedSellingPricePerKg: product.processedSellingPricePerKg ?? null,
         eligibleForVatReduction: product.eligibleForVatReduction ?? false,
         taxCategory: product.taxCategory ?? 'STANDARD_1PCT',
@@ -714,6 +770,7 @@ export const ProductListPage: React.FC = () => {
         hasBatches: nextVal,
         nearExpiryThresholdDays: product.nearExpiryThresholdDays ?? null,
         allowRepack: product.allowRepack ?? false,
+        isRawMaterial: product.isRawMaterial ?? false,
         processedSellingPricePerKg: product.processedSellingPricePerKg ?? null,
         eligibleForVatReduction: Boolean(product.eligibleForVatReduction),
         taxCategory: product.taxCategory ?? 'STANDARD_1PCT',
@@ -757,6 +814,7 @@ export const ProductListPage: React.FC = () => {
         hasBatches: product.hasBatches ?? false,
         nearExpiryThresholdDays: product.nearExpiryThresholdDays ?? null,
         allowRepack: product.allowRepack ?? false,
+        isRawMaterial: product.isRawMaterial ?? false,
         processedSellingPricePerKg: product.processedSellingPricePerKg ?? null,
         eligibleForVatReduction: product.eligibleForVatReduction ?? false,
         taxCategory: product.taxCategory ?? 'STANDARD_1PCT',
@@ -870,6 +928,7 @@ export const ProductListPage: React.FC = () => {
             hasBatches: product.hasBatches ?? false,
             nearExpiryThresholdDays: product.nearExpiryThresholdDays ?? null,
             allowRepack: product.allowRepack ?? false,
+        isRawMaterial: product.isRawMaterial ?? false,
             processedSellingPricePerKg: product.processedSellingPricePerKg ?? null,
             eligibleForVatReduction: product.eligibleForVatReduction ?? false,
             taxCategory: product.taxCategory ?? 'STANDARD_1PCT',
@@ -1094,17 +1153,50 @@ export const ProductListPage: React.FC = () => {
               <span>Gán sang chi nhánh</span>
             </button>
           )}
-          <button
-            type="button"
-            className="po-btn po-btn-primary"
-            onClick={() => {
-              setProductToEdit(null);
-              setIsProductFormOpen(true);
-            }}
-          >
-            <Plus size={14} />
-            <span>Thêm hàng hóa</span>
+          <div ref={addProductMenuRef} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              className="po-btn po-btn-primary"
+              aria-haspopup="menu"
+              aria-expanded={isAddProductMenuOpen}
+              onClick={() => setIsAddProductMenuOpen((prev) => !prev)}
+            >
+              <Plus size={14} />
+              <span>Thêm hàng hóa</span>
+              <ChevronDown size={14} />
+            </button>
+
+            {isAddProductMenuOpen && (
+              <div role="menu" className="product-add-dropdown-menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="product-add-dropdown-item"
+                  onClick={() => {
+                    setIsAddProductMenuOpen(false);
+                    setProductToEdit(null);
+                    setIsProductFormOpen(true);
+                  }}
+                >
+                  <Package size={15} color="#0F766E" />
+                  <span>Tạo hàng hóa</span>
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="product-add-dropdown-item"
+                  onClick={() => {
+                    setIsAddProductMenuOpen(false);
+                    setManufacturedProductToEdit(null);
+                    setIsManufacturedModalOpen(true);
+                  }}
+                >
+                  <Factory size={15} color="#0F766E" />
+                  <span>Tạo hàng sản xuất</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1153,9 +1245,14 @@ export const ProductListPage: React.FC = () => {
           setPageIndex(1);
         }}
         onEdit={(prod) => {
-          setProductToEdit(prod);
           setIsDetailModalOpen(false);
-          setIsProductFormOpen(true);
+          if (prod.comboComponents?.length) {
+            setManufacturedProductToEdit(prod);
+            setIsManufacturedModalOpen(true);
+          } else {
+            setProductToEdit(prod);
+            setIsProductFormOpen(true);
+          }
         }}
         onChangeStatus={(prod, nextStatus) => {
           if (prod.status !== nextStatus) {
@@ -1184,6 +1281,42 @@ export const ProductListPage: React.FC = () => {
         categories={categories}
         onClose={() => setIsProductFormOpen(false)}
         onSave={handleSaveProduct}
+        onOpenCreateCategoryModal={() => {
+          setCategoryToEdit(null);
+          setIsCategoryModalOpen(true);
+        }}
+        userRole={userRole}
+      />
+
+      {/* 3b. Manufactured Product Form Modal (Tạo / Sửa hàng sản xuất riêng biệt) */}
+      <ManufacturedProductFormModal
+        isOpen={isManufacturedModalOpen}
+        productToEdit={manufacturedProductToEdit}
+        categories={categories}
+        availableProducts={
+          componentProducts.length > 0
+            ? componentProducts
+            : products.map((p) => ({
+                id: p.id,
+                productCode: p.productCode,
+                productName: p.productName,
+                barcode: p.barcode,
+                baseUnit: p.baseUnit,
+                costPrice: p.costPrice ?? 0,
+                sellingPrice: p.sellingPrice ?? 0,
+                isRawMaterial: Boolean(p.isRawMaterial),
+                sellRawByWeight: Boolean(p.sellRawByWeight),
+              }))
+        }
+        onClose={() => {
+          setIsManufacturedModalOpen(false);
+          setManufacturedProductToEdit(null);
+        }}
+        onSave={async (data, deletedUnitIds) => {
+          await handleSaveProduct(data, false, deletedUnitIds, manufacturedProductToEdit);
+          setIsManufacturedModalOpen(false);
+          setManufacturedProductToEdit(null);
+        }}
         onOpenCreateCategoryModal={() => {
           setCategoryToEdit(null);
           setIsCategoryModalOpen(true);

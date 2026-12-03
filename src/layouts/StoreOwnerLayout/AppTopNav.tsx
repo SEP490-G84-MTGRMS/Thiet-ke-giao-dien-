@@ -113,6 +113,10 @@ const NAV_GROUPS: NavGroup[] = [
             to: "/store-owner/products",
           },
           {
+            label: "Sản xuất",
+            to: "/store-owner/productions",
+          },
+          {
             label: "Cấu hình giá bán",
             to: "/store-owner/selling-prices",
           },
