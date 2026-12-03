@@ -24,6 +24,8 @@ export const QuickAddProductModal: FC<Props> = ({
   const [sellingPrice, setSellingPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [initialStock, setInitialStock] = useState('10');
+  const [hasBatches, setHasBatches] = useState(false);
+  const [expiryDate, setExpiryDate] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -36,6 +38,8 @@ export const QuickAddProductModal: FC<Props> = ({
       setSellingPrice('');
       setCostPrice('');
       setInitialStock('10');
+      setHasBatches(false);
+      setExpiryDate('');
       setErrorMessage(null);
     }
   }, [isOpen, initialName]);
@@ -94,6 +98,8 @@ export const QuickAddProductModal: FC<Props> = ({
         basePrice: parsedPrice,
         costPrice: parsedCost,
         quantityOnHand: parsedStock,
+        hasBatches,
+        expiryDate: hasBatches && expiryDate ? expiryDate : undefined,
         unitPrices: [
           {
             unitName: trimmedUnit,
@@ -165,6 +171,31 @@ export const QuickAddProductModal: FC<Props> = ({
                     className="pos-kv-line-input"
                   />
                 </div>
+                <div className="pos-kv-field" style={{ paddingTop: 4 }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={hasBatches}
+                      onChange={(e) => {
+                        setHasBatches(e.target.checked);
+                        if (!e.target.checked) setExpiryDate('');
+                      }}
+                      style={{ accentColor: '#0d7c66' }}
+                    />
+                    <span>Quản lý theo lô / Hạn sử dụng</span>
+                  </label>
+                </div>
+                {hasBatches && (
+                  <div className="pos-kv-field">
+                    <label>Hạn sử dụng</label>
+                    <input
+                      type="date"
+                      value={expiryDate}
+                      onChange={(e) => setExpiryDate(e.target.value)}
+                      className="pos-kv-line-input"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="pos-kv-form-col">

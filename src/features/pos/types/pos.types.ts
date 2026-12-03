@@ -37,11 +37,14 @@ export class ProductDTO {
   shelfLocation?: string;
   /** Phần trăm giảm giá cận date FEFO đang hiệu lực cho lô bán tự động ưu tiên đầu tiên. */
   fefoDiscountPercent?: number;
+  /** Sản phẩm có bật quản lý theo lô / hạn sử dụng hay không. */
+  hasBatches?: boolean;
   unitPrices?: Array<{
     unitId?: string;
     unitName: string;
     conversionRate: number;
     price: number;
+    barcode?: string;
     isBaseUnit?: boolean;
   }>;
 
@@ -73,6 +76,8 @@ export class CartItemDTO {
   fefoDiscountPercent?: number;
   expiryDate?: string;
   availableQty?: number;
+  /** ID sản phẩm thật trong hệ thống khi dòng thêm tay tự khớp theo mã hàng / mã vạch */
+  matchedProductId?: string;
 
   constructor(init?: Partial<CartItemDTO>) {
     Object.assign(this, init);
@@ -107,6 +112,17 @@ export class CustomerDTO {
   }
 }
 
+export interface SplitPaymentState {
+  cashAmount: number;
+  bankAmount: number;
+  debtAmount: number;
+}
+
+export interface PaymentSplitItem {
+  method: 'CASH' | 'BANK' | 'CREDIT';
+  amount: number;
+}
+
 /**
  * Multi-Order Working Tab DTO
  * C# Equivalent: PosOrderTabDto / WorkingOrderDto
@@ -122,8 +138,9 @@ export class OrderTabDTO {
   usePoints: boolean = false;
   pointsToRedeem?: number;
   note: string = '';
-  paymentMethod: 'cash' | 'vietqr' | 'debt' = 'cash';
+  paymentMethod: 'cash' | 'vietqr' | 'debt' | 'mixed' = 'cash';
   cashTendered: number = 0;
+  splitPayment?: SplitPaymentState;
   createdAt: string = '';
 
   constructor(init?: Partial<OrderTabDTO>) {
@@ -207,6 +224,7 @@ export class ReceiptDataDTO {
   finalAmount: number = 0;
   finalAmountInWords: string = '';
   paymentMethodText: string = 'Tiền mặt';
+  paymentSplits?: PaymentSplitItem[];
   cashTendered?: number;
   earnedPoints: number = 0;
   debtAmount?: number;
@@ -575,5 +593,5 @@ export type DenominationItem = DenominationItemDTO;
 export type ShiftHandoverData = ShiftHandoverDataDTO;
 export type ShiftHistoryItem = ShiftHistoryItemDTO;
 export type ShiftHistoryFilterState = ShiftHistoryFilterStateDTO;
-export type PaymentMethod = 'cash' | 'vietqr' | 'debt';
+export type PaymentMethod = 'cash' | 'vietqr' | 'debt' | 'mixed';
 

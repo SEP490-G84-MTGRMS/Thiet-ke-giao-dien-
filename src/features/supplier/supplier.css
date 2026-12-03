@@ -1634,3 +1634,349 @@
   margin-top: 32px;
   padding-bottom: 24px;
 }
+
+/* ── Clean Supplier Payables & History Segmented Controls ── */
+.sup-ap-flat-card {
+  padding: 16px 20px 14px;
+}
+
+.sup-ap-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.sup-ap-inline-debt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sup-ap-inline-debt-label {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.sup-ap-inline-debt-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.sup-ap-filter-select {
+  height: 34px;
+  min-width: 175px;
+  padding: 0 28px 0 12px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+
+.sup-ap-filter-select:focus {
+  border-color: #0d7c66;
+}
+
+.sup-ap-ledger-table-wrap {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.sup-ap-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sup-ap-ledger-table thead th {
+  background-color: #f1f5f9;
+  color: #334155;
+  font-weight: 600;
+  font-size: 12.5px;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.sup-ap-ledger-table tbody td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  vertical-align: middle;
+}
+
+.sup-ap-ledger-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sup-ap-ledger-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.sup-ap-doc-code {
+  color: #0d7c66;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.sup-ap-time-cell {
+  color: #475569;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sup-ap-num-cell {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+
+.sup-ap-num-cell--balance {
+  font-weight: 600;
+}
+
+.sup-ap-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.sup-ap-bottom-left,
+.sup-ap-bottom-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sup-ap-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.sup-ap-ghost-btn:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.sup-ap-ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sup-pay-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 7px;
+  border: 1px solid #0d7c66;
+  background-color: #0d7c66;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sup-pay-btn-primary:hover:not(:disabled) {
+  background-color: #0f766e;
+  border-color: #0f766e;
+}
+
+.sup-pay-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sup-pay-btn-secondary:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* ── Payment Modal Datetime & Allocation Table ── */
+.sup-pay-datetime-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.sup-pay-datetime-wrap:hover,
+.sup-pay-datetime-wrap:focus-within {
+  border-color: #0d7c66;
+}
+
+.sup-pay-datetime-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.sup-pay-alloc-box {
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  overflow-x: auto;
+  background: #ffffff;
+}
+
+.sup-pay-alloc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sup-pay-alloc-table thead th {
+  background-color: #f1f5f9;
+  color: #334155;
+  font-weight: 600;
+  text-align: left;
+  padding: 9px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.sup-pay-alloc-table tbody td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  vertical-align: middle;
+}
+
+.sup-pay-alloc-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sup-pay-alloc-input {
+  width: 100px;
+  height: 30px;
+  padding: 0 8px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.sup-pay-alloc-input:focus {
+  border-color: #0d7c66;
+}
+
+.sup-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background-color: #f1f5f9;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.sup-seg-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.sup-seg-btn:hover {
+  color: #0f172a;
+}
+
+.sup-seg-btn.active {
+  background-color: #ffffff;
+  color: #0d7c66;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.sup-date-native-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sup-date-native-overlay::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

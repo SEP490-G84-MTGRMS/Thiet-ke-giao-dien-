@@ -1394,6 +1394,7 @@ register('GET', '/suppliers/:id/transactions', (ctx) => {
       id: po.id,
       code: po.code,
       transactionCode: po.code,
+      transactionType: 'IMPORT',
       orderDate: String(po.createdAt || '').slice(0, 10),
       transactionDate: po.createdAt,
       deliveryDate: po.deliveryDate || '',
@@ -1402,9 +1403,28 @@ register('GET', '/suppliers/:id/transactions', (ctx) => {
       status: po.status,
     }));
 
+  const returns = list<any>('supplierReturns')
+    .filter((sr) => sr.supplierId === id)
+    .map((sr) => ({
+      id: sr.id,
+      code: sr.code,
+      transactionCode: sr.code,
+      transactionType: 'RETURN',
+      orderDate: String(sr.createdAt || sr.submittedAt || '').slice(0, 10),
+      transactionDate: sr.createdAt || sr.submittedAt || '',
+      deliveryDate: sr.handedOverAt ? String(sr.handedOverAt).slice(0, 10) : '',
+      branchName: sr.branchName || '—',
+      totalAmount: Number(sr.totalEstimatedAmount ?? sr.replacementValue ?? 0),
+      status: sr.status || 'COMPLETED',
+    }));
+
+  const combined = [...pos, ...returns].sort(
+    (a, b) => new Date(b.transactionDate || b.orderDate).getTime() - new Date(a.transactionDate || a.orderDate).getTime()
+  );
+
   const pageIndex = qNum(ctx, 1, 'pageIndex');
-  const pageSize = qNum(ctx, 20, 'pageSize');
-  return ok(paginate(pos, pageIndex, pageSize));
+  const pageSize = qNum(ctx, 100, 'pageSize');
+  return ok(paginate(combined, pageIndex, pageSize));
 });
 
 register('GET', '/suppliers/:id/ap/summary', ({ params }) => {
