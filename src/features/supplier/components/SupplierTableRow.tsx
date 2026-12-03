@@ -74,22 +74,6 @@ export const SupplierTableRow: FC<Props> = ({
         {supplier.taxCode || '—'}
       </td>
 
-      <td style={{ padding: '5px 6px', borderBottom: '1px solid #f1f5f9' }}>
-        <div
-          style={{
-            fontWeight: 600,
-            fontSize: 11,
-            color: '#1e293b',
-            lineHeight: 1.35,
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-          }}
-        >
-          {supplier.contactPerson || '—'}
-        </div>
-      </td>
-
       <td
         style={{
           padding: '5px 6px',

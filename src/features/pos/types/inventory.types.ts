@@ -216,6 +216,7 @@ export class InvoiceDTO {
   // Phương thức thanh toán
   paymentMethod: 'VIETQR' | 'BANK' | 'CASH' | 'DEBT' | 'CREDIT' | 'MIXED' = 'VIETQR';
   paymentMethodLabel: string = 'VietQR (MBBank)';
+  paymentSplits?: Array<{ method: 'CASH' | 'BANK' | 'VIETQR' | 'CREDIT' | 'DEBT'; amount: number }> = [];
   referenceCode?: string = '';         // Mã tham chiếu giao dịch ngân hàng
   
   // Trạng thái hóa đơn

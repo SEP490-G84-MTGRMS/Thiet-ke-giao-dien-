@@ -1,10 +1,18 @@
 import { useState, type FC } from 'react';
-import { AlertTriangle, ShoppingBag, Trash2, Plus, Pencil } from 'lucide-react';
-import type { CartItem } from '../types/pos.types';
+import { AlertTriangle, ShoppingBag, Trash2, Plus, Pencil, Calendar } from 'lucide-react';
+import type { CartItem, Product } from '../types/pos.types';
 import { PosSelectDropdown } from './PosSelectDropdown';
 import { formatPosStockByUnit } from '../api/posOrderApi';
 
 const cleanUnitName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').trim() || name.trim();
+
+const formatIsoDateVi = (value?: string): string => {
+  if (!value) return '';
+  const match = value.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('vi-VN');
+};
 
 export interface CartStockViolation {
   requestedBase: number;
@@ -127,14 +135,26 @@ interface Props {
   onUpdateItemUnit?: (id: string, unitName: string, price: number, unitId?: string) => void;
   onOpenBelowCostWarning: (item: CartItem) => void;
   onOpenCatalogModal?: () => void;
-  onOpenInventoryLookup?: (productId?: string) => void;
+  onOpenInventoryLookup?: (product?: Product, cartItemId?: string) => void;
   onAddAnotherUnitForItem?: (item: CartItem) => void;
   onAddSalesLine?: () => void;
   onOpenProductSearch?: () => void;
   onUpdateManualItem?: (
     id: string,
-    patch: { sku?: string; name?: string; unit?: string; unitPrice?: number; costPrice?: number; category?: string }
+    patch: {
+      sku?: string;
+      name?: string;
+      unit?: string;
+      unitId?: string;
+      conversionRate?: number;
+      unitPrice?: number;
+      costPrice?: number;
+      category?: string;
+      hasBatches?: boolean;
+      expiryDate?: string;
+    }
   ) => void;
+  onManualSkuLookup?: (id: string, code: string) => void;
   categories?: Array<string | { id: string; name: string }>;
   orderNote: string;
   onOrderNoteChange: (note: string) => void;
@@ -152,6 +172,7 @@ export const PosCartTable: FC<Props> = ({
   onAddAnotherUnitForItem,
   onAddSalesLine,
   onUpdateManualItem,
+  onManualSkuLookup,
   categories = [],
   orderNote,
   onOrderNoteChange,
@@ -265,7 +286,7 @@ export const PosCartTable: FC<Props> = ({
                         <button
                           type="button"
                           className="pos-kv-batch-link"
-                          onClick={() => onOpenInventoryLookup(primary.product.id)}
+                          onClick={() => onOpenInventoryLookup(primary.product)}
                         >
                           Chọn lô
                         </button>
@@ -441,9 +462,22 @@ export const PosCartTable: FC<Props> = ({
                           type="text"
                           value={item.product.sku}
                           onChange={(e) => onUpdateManualItem?.(item.id, { sku: e.target.value })}
-                          placeholder="Mã hàng"
+                          onBlur={(e) => {
+                            const code = e.target.value.trim();
+                            if (code && !item.matchedProductId) {
+                              onManualSkuLookup?.(item.id, code);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const code = item.product.sku.trim();
+                              if (code) onManualSkuLookup?.(item.id, code);
+                            }
+                          }}
+                          placeholder="Mã hàng / Barcode"
                           className="pos-kv-underline-input"
-                          style={{ width: 92, textAlign: 'left', fontWeight: 500, fontSize: 12.5 }}
+                          style={{ width: 118, textAlign: 'left', fontWeight: 500, fontSize: 12.5 }}
                           autoFocus
                         />
                       ) : (
@@ -453,21 +487,31 @@ export const PosCartTable: FC<Props> = ({
 
                     <div className="pos-kv-item-name" title={item.product.name}>
                       {isManual ? (
-                        <input
-                          type="text"
-                          value={item.product.name}
-                          onChange={(e) => onUpdateManualItem?.(item.id, { name: e.target.value })}
-                          placeholder="Nhập tên hàng..."
-                          className="pos-kv-underline-input"
-                          style={{ width: '100%', textAlign: 'left', fontWeight: 500 }}
-                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
+                          <input
+                            type="text"
+                            value={item.product.name}
+                            onChange={(e) => onUpdateManualItem?.(item.id, { name: e.target.value })}
+                            placeholder="Nhập tên hàng..."
+                            className="pos-kv-underline-input"
+                            style={{ flex: 1, minWidth: 0, textAlign: 'left', fontWeight: 500 }}
+                          />
+                          {item.matchedProductId && (
+                            <span
+                              className="pos-kv-matched-pill"
+                              title="Đã tự động điền thông tin từ danh mục hệ thống"
+                            >
+                              Có sẵn
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         item.product.name
                       )}
                     </div>
                   </div>
 
-                  {/* Hàng 2: Tồn, Chọn lô (hoặc Danh mục & Giá vốn cho dòng mới), ĐVT, SL, Giá đơn vị, Tổng cuối, + */}
+                  {/* Hàng 2: Tồn, Chọn lô (hoặc Danh mục, Giá vốn, Theo lô / HSD cho dòng mới), ĐVT, SL, Giá đơn vị, Tổng cuối, + */}
                   <div className="pos-kv-item-controls">
                     {isManual ? (
                       <div className="pos-kv-item-meta-left">
@@ -478,8 +522,8 @@ export const PosCartTable: FC<Props> = ({
                           title="Danh mục hàng hóa"
                           ariaLabel="Danh mục hàng hóa"
                           variant="underline"
-                          width={142}
-                          minWidth={230}
+                          width={116}
+                          minWidth={210}
                           searchable
                           searchPlaceholder="Tìm hoặc thêm..."
                           addNewLabel="Thêm danh mục"
@@ -503,10 +547,57 @@ export const PosCartTable: FC<Props> = ({
                           }}
                           placeholder="Giá vốn"
                           className="pos-kv-underline-input"
-                          style={{ width: 88, textAlign: 'right', fontSize: 12.5 }}
+                          style={{ width: 72, textAlign: 'right', fontSize: 12.5 }}
                           title="Giá vốn"
                           aria-label="Giá vốn"
                         />
+
+                        <label
+                          className="pos-kv-batch-toggle"
+                          title="Bật nếu sản phẩm quản lý theo lô / hạn sử dụng"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(item.product.hasBatches)}
+                            onChange={(e) =>
+                              onUpdateManualItem?.(item.id, {
+                                hasBatches: e.target.checked,
+                                expiryDate: e.target.checked ? (item.expiryDate || '') : '',
+                              })
+                            }
+                          />
+                          <span>Theo lô</span>
+                        </label>
+
+                        {item.product.hasBatches && (
+                          <div
+                            className={`pos-kv-expiry-picker ${item.expiryDate ? 'has-value' : ''}`}
+                            title={
+                              item.expiryDate
+                                ? `Hạn sử dụng: ${formatIsoDateVi(item.expiryDate)} (bấm để đổi)`
+                                : 'Chọn hạn sử dụng'
+                            }
+                          >
+                            <Calendar size={13} className="pos-kv-expiry-icon" />
+                            <span className="pos-kv-expiry-text">
+                              {item.expiryDate ? formatIsoDateVi(item.expiryDate) : 'Chọn HSD'}
+                            </span>
+                            <input
+                              type="date"
+                              value={item.expiryDate ? item.expiryDate.slice(0, 10) : ''}
+                              onChange={(e) => onUpdateManualItem?.(item.id, { expiryDate: e.target.value })}
+                              onClick={(e) => {
+                                try {
+                                  (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                                } catch {
+                                  // fallback to browser default date picker
+                                }
+                              }}
+                              className="pos-kv-expiry-native"
+                              aria-label="Hạn sử dụng"
+                            />
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="pos-kv-item-meta-left">
@@ -530,7 +621,7 @@ export const PosCartTable: FC<Props> = ({
                           <button
                             type="button"
                             className="pos-kv-batch-link"
-                            onClick={() => onOpenInventoryLookup(item.product.id)}
+                            onClick={() => onOpenInventoryLookup(item.product, item.id)}
                           >
                             Chọn lô
                           </button>
@@ -561,14 +652,41 @@ export const PosCartTable: FC<Props> = ({
                     {/* Đơn vị tính */}
                     <div className="pos-kv-item-unit">
                       {isManual ? (
-                        <input
-                          type="text"
-                          value={item.unit}
-                          onChange={(e) => onUpdateManualItem?.(item.id, { unit: e.target.value })}
-                          placeholder="ĐVT"
-                          className="pos-kv-underline-input"
-                          style={{ width: 58, textAlign: 'center', fontWeight: 500 }}
-                        />
+                        item.matchedProductId && item.product.unitPrices && item.product.unitPrices.length > 1 ? (
+                          <PosSelectDropdown
+                            value={item.unitId || item.unit}
+                            options={item.product.unitPrices.map((u) => ({
+                              value: u.unitId || u.unitName,
+                              label: cleanUnitName(u.unitName),
+                            }))}
+                            onChange={(val) => {
+                              const matched = item.product.unitPrices?.find(
+                                (u) => (u.unitId && u.unitId === val) || u.unitName === val
+                              );
+                              if (matched) {
+                                onUpdateManualItem?.(item.id, {
+                                  unit: matched.unitName,
+                                  unitId: matched.unitId,
+                                  conversionRate: matched.conversionRate,
+                                  unitPrice: matched.price,
+                                });
+                              }
+                            }}
+                            title="Đổi đơn vị tính"
+                            ariaLabel="Đổi đơn vị tính"
+                            variant="pill"
+                            minWidth={112}
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={item.unit}
+                            onChange={(e) => onUpdateManualItem?.(item.id, { unit: e.target.value })}
+                            placeholder="ĐVT"
+                            className="pos-kv-underline-input"
+                            style={{ width: 58, textAlign: 'center', fontWeight: 500 }}
+                          />
+                        )
                       ) : !item.packageId && item.product.unitPrices && item.product.unitPrices.length > 1 ? (
                         <PosSelectDropdown
                           value={item.unitId || item.unit}

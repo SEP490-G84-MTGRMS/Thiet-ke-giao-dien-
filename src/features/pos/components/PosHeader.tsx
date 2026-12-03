@@ -562,28 +562,6 @@ export const PosHeader: FC<Props> = ({
           </div>
         )}
 
-        {onOpenInventoryLookup && (
-          <button
-            type="button"
-            className="pos-kv-header-icon-btn"
-            onClick={onOpenInventoryLookup}
-            title="Tra cứu tồn kho & Lô FEFO"
-            aria-label="Tra cứu tồn kho"
-          >
-            <Layers size={16} />
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="pos-kv-header-icon-btn"
-          onClick={() => navigate(location.pathname.startsWith('/employee') ? '/employee/orders' : '/pos/orders')}
-          title="Quản lý đơn hàng & Đổi trả"
-          aria-label="Đơn hàng"
-        >
-          <Receipt size={16} />
-        </button>
-
         <button
           type="button"
           className="pos-kv-header-icon-btn"

@@ -315,25 +315,52 @@ function getOrCreatePaymentConfig(tenantId?: string) {
   return cfg;
 }
 
+function getOrderPaymentBreakdown(order: any): { cash: number; bank: number; credit: number } {
+  const splits = Array.isArray(order?.paymentSplits) ? order.paymentSplits : [];
+  if (order?.paymentMethod === 'MIXED' && splits.length > 0) {
+    let cash = 0;
+    let bank = 0;
+    let credit = 0;
+    for (const sp of splits) {
+      const m = String(sp?.method || '').toUpperCase();
+      const amt = Math.max(0, Number(sp?.amount || 0));
+      if (m === 'CASH') cash += amt;
+      else if (m === 'BANK' || m === 'VIETQR') bank += amt;
+      else if (m === 'CREDIT' || m === 'DEBT') credit += amt;
+    }
+    return { cash, bank, credit };
+  }
+  const pm = String(order?.paymentMethod || 'CASH').toUpperCase();
+  const amt = Math.max(0, Number(order?.finalAmount || 0));
+  if (pm === 'BANK' || pm === 'VIETQR') return { cash: 0, bank: amt, credit: 0 };
+  if (pm === 'CREDIT' || pm === 'DEBT') {
+    const dep = Math.max(0, Number(order?.depositAmount || 0));
+    return { cash: dep, bank: 0, credit: Math.max(0, amt - dep) };
+  }
+  return { cash: amt, bank: 0, credit: 0 };
+}
+
 function applyPaidEffectsToOrderAndShift(order: any) {
   if (order._paidEffectsApplied) return;
   order._paidEffectsApplied = true;
 
-  const isCredit = order.paymentMethod === 'CREDIT' || order.paymentMethod === 'DEBT';
+  const breakdown = getOrderPaymentBreakdown(order);
+  const paidUpfront = breakdown.cash + breakdown.bank;
+
   if (order.customerId) {
     const cust = find<any>('customers', order.customerId);
     if (cust) {
       cust.totalOrders = Number(cust.totalOrders || 0) + 1;
       cust.totalSpent = Number(cust.totalSpent || 0) + Number(order.finalAmount || 0);
-      if (isCredit) {
-        const debtAdded = Math.max(0, Number(order.finalAmount || 0) - Number(order.depositAmount || 0));
-        cust.currentDebt = Number(cust.currentDebt || 0) + debtAdded;
+      if (breakdown.credit > 0) {
+        cust.currentDebt = Number(cust.currentDebt || 0) + breakdown.credit;
         cust.debtAmount = cust.currentDebt;
         cust.debtCount = Number(cust.debtCount || 0) + 1;
-        cust.totalDebtPurchased = Number(cust.totalDebtPurchased || 0) + debtAdded;
-      } else {
+        cust.totalDebtPurchased = Number(cust.totalDebtPurchased || 0) + breakdown.credit;
+      }
+      if (paidUpfront > 0) {
         const redeemed = Number(order.pointsRedeemed || 0);
-        const earned = Math.floor(Number(order.finalAmount || 0) / 10000);
+        const earned = Math.floor(paidUpfront / 10000);
         cust.loyaltyPoints = Math.max(0, Number(cust.loyaltyPoints || 0) - redeemed + earned);
       }
     }
@@ -343,11 +370,12 @@ function applyPaidEffectsToOrderAndShift(order: any) {
     const shift = find<any>('pos_shifts', order.shiftId);
     if (shift) {
       shift.totalOrdersCount = Number(shift.totalOrdersCount || 0) + 1;
-      if (order.paymentMethod === 'CASH') {
-        shift.totalCashSales = Number(shift.totalCashSales || 0) + Number(order.finalAmount || 0);
-        shift.expectedCash = Number(shift.expectedCash || 0) + Number(order.finalAmount || 0);
-      } else if (order.paymentMethod === 'BANK' || order.paymentMethod === 'VIETQR') {
-        shift.totalBankRevenue = Number(shift.totalBankRevenue || 0) + Number(order.finalAmount || 0);
+      if (breakdown.cash > 0) {
+        shift.totalCashSales = Number(shift.totalCashSales || 0) + breakdown.cash;
+        shift.expectedCash = Number(shift.expectedCash || 0) + breakdown.cash;
+      }
+      if (breakdown.bank > 0) {
+        shift.totalBankRevenue = Number(shift.totalBankRevenue || 0) + breakdown.bank;
       }
     }
   }
@@ -668,6 +696,7 @@ register('GET', '/branches/:branchId/products', ({ params, queryObject }) => {
       unitName: p.baseUnit || 'Cái',
       conversionRate: 1,
       price: Number(p.retailPrice ?? p.basePrice ?? 0),
+      barcode: p.barcode || undefined,
       isBaseUnit: true,
     };
     const extraUnits = (Array.isArray(p.units) ? p.units : []).map((u: any, idx: number) => ({
@@ -675,6 +704,7 @@ register('GET', '/branches/:branchId/products', ({ params, queryObject }) => {
       unitName: u.unitName,
       conversionRate: Number(u.conversionFactor ?? u.conversionRate ?? 1) || 1,
       price: Number(u.price ?? 0),
+      barcode: u.barcode || undefined,
       isBaseUnit: false,
     }));
 
@@ -703,6 +733,9 @@ register('GET', '/branches/:branchId/products', ({ params, queryObject }) => {
       quantityOnHand: currentStock,
       minStockLevel: Number(p.minStockThreshold ?? 15),
       autoFefoDiscountPercent: fefoInfo.fefoDiscountPercent,
+      hasBatches: p.hasBatches !== false,
+      batchCode: branchBatches[0]?.batchCode || p.batchCode || undefined,
+      expiryDate: branchBatches[0]?.expiryDate || p.expiryDate || undefined,
       status: p.isActive === false ? 'Inactive' : 'Active',
       unitPrices: [baseUnitPrice, ...extraUnits],
     });
@@ -782,15 +815,9 @@ register('GET', '/orders/summary', ({ queryObject }) => {
   }
 
   const completed = orders.filter((o) => o.status === 'Completed');
-  const cashRevenue = completed
-    .filter((o) => o.paymentMethod === 'CASH')
-    .reduce((s, o) => s + Number(o.finalAmount || 0), 0);
-  const bankRevenue = completed
-    .filter((o) => o.paymentMethod === 'BANK' || o.paymentMethod === 'VIETQR')
-    .reduce((s, o) => s + Number(o.finalAmount || 0), 0);
-  const creditRevenue = completed
-    .filter((o) => o.paymentMethod === 'CREDIT' || o.paymentMethod === 'DEBT')
-    .reduce((s, o) => s + Number(o.finalAmount || 0), 0);
+  const cashRevenue = completed.reduce((s, o) => s + getOrderPaymentBreakdown(o).cash, 0);
+  const bankRevenue = completed.reduce((s, o) => s + getOrderPaymentBreakdown(o).bank, 0);
+  const creditRevenue = completed.reduce((s, o) => s + getOrderPaymentBreakdown(o).credit, 0);
 
   const summary = {
     totalOrders: orders.length,
@@ -822,12 +849,8 @@ register('GET', '/orders/owner-unsettled-summary', ({ queryObject }) => {
     return true;
   });
 
-  const cashRevenue = orders
-    .filter((o) => o.paymentMethod === 'CASH')
-    .reduce((s, o) => s + Number(o.finalAmount || 0), 0);
-  const bankRevenue = orders
-    .filter((o) => o.paymentMethod === 'BANK' || o.paymentMethod === 'VIETQR')
-    .reduce((s, o) => s + Number(o.finalAmount || 0), 0);
+  const cashRevenue = orders.reduce((s, o) => s + getOrderPaymentBreakdown(o).cash, 0);
+  const bankRevenue = orders.reduce((s, o) => s + getOrderPaymentBreakdown(o).bank, 0);
   const dates = orders
     .map((o) => o.orderDate)
     .filter(Boolean)
@@ -866,10 +889,9 @@ register('POST', '/orders/owner-settle-daily', ({ body }) => {
     if (note) {
       o.note = o.note ? `${o.note} [CHỐT CUỐI NGÀY: ${settlementCode}]` : `[CHỐT CUỐI NGÀY: ${settlementCode}]`;
     }
-    if (o.paymentMethod === 'CASH') cashSettledAmount += Number(o.finalAmount || 0);
-    if (o.paymentMethod === 'BANK' || o.paymentMethod === 'VIETQR') {
-      bankSettledAmount += Number(o.finalAmount || 0);
-    }
+    const breakdown = getOrderPaymentBreakdown(o);
+    cashSettledAmount += breakdown.cash;
+    bankSettledAmount += breakdown.bank;
   }
 
   saveDb();
@@ -1070,7 +1092,20 @@ register('POST', '/orders', ({ body, headers }) => {
   const rawPm = String(body?.paymentMethod || 'CASH').toUpperCase();
   const paymentMethod = rawPm === 'VIETQR' ? 'BANK' : rawPm === 'DEBT' ? 'CREDIT' : rawPm;
   const isPendingPayment = Boolean(body?.isPendingPayment);
-  const isCredit = paymentMethod === 'CREDIT';
+  const rawSplits = Array.isArray(body?.paymentSplits)
+    ? body.paymentSplits
+        .map((s: any) => {
+          const m = String(s?.method || '').toUpperCase();
+          const normalized = m === 'VIETQR' ? 'BANK' : m === 'DEBT' ? 'CREDIT' : m;
+          return {
+            method: normalized as 'CASH' | 'BANK' | 'CREDIT',
+            amount: Math.max(0, Math.round(Number(s?.amount || 0))),
+          };
+        })
+        .filter((s: { method: string; amount: number }) => s.amount > 0 && ['CASH', 'BANK', 'CREDIT'].includes(s.method))
+    : [];
+  const hasCreditSplit = rawSplits.some((s: { method: string; amount: number }) => s.method === 'CREDIT' && s.amount > 0);
+  const isCredit = paymentMethod === 'CREDIT' || (paymentMethod === 'MIXED' && hasCreditSplit);
 
   const customer = body?.customerId ? find<any>('customers', body.customerId) : null;
   if (isCredit && !customer) {
@@ -1143,12 +1178,30 @@ register('POST', '/orders', ({ body, headers }) => {
   const orderLevelDiscount = Math.max(0, Number(body?.discountAmount || 0));
   const totalDiscount = totalItemDiscount + orderLevelDiscount;
   const finalAmount = Math.max(0, totalAmount - totalDiscount);
+  const isMixed = paymentMethod === 'MIXED' && rawSplits.length > 0;
+  const mixedCashAmount = isMixed
+    ? rawSplits.filter((s: any) => s.method === 'CASH').reduce((sum: number, s: any) => sum + s.amount, 0)
+    : 0;
+  const mixedBankAmount = isMixed
+    ? rawSplits.filter((s: any) => s.method === 'BANK').reduce((sum: number, s: any) => sum + s.amount, 0)
+    : 0;
+  const mixedDebtAmount = isMixed
+    ? rawSplits.filter((s: any) => s.method === 'CREDIT').reduce((sum: number, s: any) => sum + s.amount, 0)
+    : 0;
   const cashTendered =
     paymentMethod === 'CASH'
       ? Number(body?.cashTendered ?? finalAmount)
+      : isMixed && mixedCashAmount > 0
+      ? Number(body?.cashTendered ?? mixedCashAmount)
       : 0;
   const changeAmount =
-    paymentMethod === 'CASH' ? Math.max(0, cashTendered - finalAmount) : 0;
+    paymentMethod === 'CASH'
+      ? Math.max(0, cashTendered - finalAmount)
+      : isMixed && mixedCashAmount > 0
+      ? Math.max(0, cashTendered - mixedCashAmount)
+      : 0;
+  const depositAmount = isMixed ? mixedCashAmount + mixedBankAmount : 0;
+  const debtAmount = isMixed ? mixedDebtAmount : paymentMethod === 'CREDIT' ? finalAmount : 0;
 
   const newOrder = {
     id: newId('ord'),
@@ -1169,9 +1222,21 @@ register('POST', '/orders', ({ body, headers }) => {
     finalAmount,
     cashTendered,
     changeAmount,
-    depositAmount: 0,
+    depositAmount,
+    debtAmount,
     paymentMethod,
-    paymentStatus: isPendingPayment ? 'PENDING' : isCredit ? 'UNPAID' : 'PAID',
+    paymentSplits: isMixed ? rawSplits : undefined,
+    paymentStatus: isPendingPayment
+      ? 'PENDING'
+      : isMixed
+      ? mixedDebtAmount > 0 && depositAmount > 0
+        ? 'PARTIALLY_PAID'
+        : mixedDebtAmount > 0
+        ? 'UNPAID'
+        : 'PAID'
+      : isCredit
+      ? 'UNPAID'
+      : 'PAID',
     status: isPendingPayment ? 'PendingPayment' : 'Completed',
     isSettled: false,
     note: body?.note || '',
@@ -1273,12 +1338,12 @@ register('PUT', '/orders/:orderId/cancel', ({ params, body }) => {
   const wasPaidCompleted = order.status === 'Completed' && order._paidEffectsApplied;
   restoreStockFromOrder(order);
 
-  // Restore customer debt if credit
-  if (wasPaidCompleted && order.customerId && (order.paymentMethod === 'CREDIT' || order.paymentMethod === 'DEBT')) {
+  // Restore customer debt & shift revenue accurately (supports single & MIXED split payments)
+  const cancelBreakdown = getOrderPaymentBreakdown(order);
+  if (wasPaidCompleted && order.customerId && cancelBreakdown.credit > 0) {
     const cust = find<any>('customers', order.customerId);
     if (cust) {
-      const debtToReduce = Math.max(0, Number(order.finalAmount || 0) - Number(order.depositAmount || 0));
-      cust.currentDebt = Math.max(0, Number(cust.currentDebt || 0) - debtToReduce);
+      cust.currentDebt = Math.max(0, Number(cust.currentDebt || 0) - cancelBreakdown.credit);
       cust.debtAmount = cust.currentDebt;
     }
   }
@@ -1288,11 +1353,12 @@ register('PUT', '/orders/:orderId/cancel', ({ params, body }) => {
     const shift = find<any>('pos_shifts', order.shiftId);
     if (shift) {
       shift.totalOrdersCount = Math.max(0, Number(shift.totalOrdersCount || 0) - 1);
-      if (order.paymentMethod === 'CASH') {
-        shift.totalCashSales = Math.max(0, Number(shift.totalCashSales || 0) - Number(order.finalAmount || 0));
-        shift.expectedCash = Math.max(0, Number(shift.expectedCash || 0) - Number(order.finalAmount || 0));
-      } else if (order.paymentMethod === 'BANK' || order.paymentMethod === 'VIETQR') {
-        shift.totalBankRevenue = Math.max(0, Number(shift.totalBankRevenue || 0) - Number(order.finalAmount || 0));
+      if (cancelBreakdown.cash > 0) {
+        shift.totalCashSales = Math.max(0, Number(shift.totalCashSales || 0) - cancelBreakdown.cash);
+        shift.expectedCash = Math.max(0, Number(shift.expectedCash || 0) - cancelBreakdown.cash);
+      }
+      if (cancelBreakdown.bank > 0) {
+        shift.totalBankRevenue = Math.max(0, Number(shift.totalBankRevenue || 0) - cancelBreakdown.bank);
       }
     }
   }
@@ -1320,10 +1386,12 @@ register('POST', '/orders/:orderId/confirm-payment', ({ params }) => {
     return fail(400, 'Đơn hàng đã bị hủy hoặc hết hạn.', 'ORDER_CANCELLED');
   }
 
+  const confirmBreakdown = getOrderPaymentBreakdown(order);
   order.status = 'Completed';
-  order.paymentStatus = 'PAID';
-  order.depositAmount = Number(order.finalAmount || 0);
-  order.remainingAmount = 0;
+  order.paymentStatus = confirmBreakdown.credit > 0 ? 'PARTIALLY_PAID' : 'PAID';
+  order.depositAmount = confirmBreakdown.cash + confirmBreakdown.bank;
+  order.debtAmount = confirmBreakdown.credit;
+  order.remainingAmount = confirmBreakdown.credit;
   order.paidAtUtc = new Date().toISOString();
 
   applyPaidEffectsToOrderAndShift(order);

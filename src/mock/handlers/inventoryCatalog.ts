@@ -1289,7 +1289,48 @@ register('GET', '/branches/:branchId/products', (ctx) => {
   const pageIndex = getQueryNumber(ctx, 1, 'PageIndex', 'pageIndex');
   const pageSize = getQueryNumber(ctx, 20, 'PageSize', 'pageSize');
   const filtered = filterStoreProducts(ctx, branchId);
-  const paged = paginate(filtered, pageIndex, pageSize);
+  const allProducts = list<any>('products');
+  const allBatches = list<any>('batches');
+  const allUnits = list<any>('productUnits');
+  const productById = new Map(allProducts.map((p) => [p.id, p]));
+
+  const enriched = filtered.map((sp) => {
+    const master = productById.get(sp.productId);
+    const prodBatches = allBatches
+      .filter((b) => b.productId === sp.productId && b.branchId === branchId && Number(b.remainingQuantity ?? b.quantity ?? 0) > 0)
+      .sort((a, b) => {
+        const ta = a.expiryDate ? new Date(a.expiryDate).getTime() : Number.POSITIVE_INFINITY;
+        const tb = b.expiryDate ? new Date(b.expiryDate).getTime() : Number.POSITIVE_INFINITY;
+        return ta - tb;
+      });
+    const hasBatches =
+      sp.hasBatches !== undefined
+        ? Boolean(sp.hasBatches)
+        : master?.hasBatches !== undefined
+        ? Boolean(master.hasBatches)
+        : master?.categoryId !== 'c1000000-0000-4000-8000-000000000006';
+    const unitBarcodeMap = new Map(
+      allUnits
+        .filter((u) => u.productId === sp.productId)
+        .map((u) => [String(u.unitName || '').trim().toLowerCase(), u.barcode || undefined])
+    );
+    const unitPrices = Array.isArray(sp.unitPrices)
+      ? sp.unitPrices.map((u: any) => ({
+          ...u,
+          barcode: u.barcode || unitBarcodeMap.get(String(u.unitName || '').trim().toLowerCase()),
+        }))
+      : sp.unitPrices;
+
+    return {
+      ...sp,
+      hasBatches,
+      batchCode: sp.batchCode || prodBatches[0]?.batchCode || master?.batchCode || undefined,
+      expiryDate: sp.expiryDate || prodBatches[0]?.expiryDate || master?.expiryDate || undefined,
+      unitPrices,
+    };
+  });
+
+  const paged = paginate(enriched, pageIndex, pageSize);
   return ok({
     items: paged.items,
     page: paged.page,

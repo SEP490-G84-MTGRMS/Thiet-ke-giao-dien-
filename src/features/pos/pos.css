@@ -4434,9 +4434,98 @@
 .pos-kv-pay-methods {
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 14px;
+  flex-wrap: nowrap;
   padding-top: 4px;
+}
+
+.pos-kv-pay-more-wrap {
+  position: relative;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.pos-kv-pay-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.pos-kv-pay-more-btn:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.pos-kv-pay-more-btn.active {
+  background-color: #f0fdfa;
+  border-color: #99f6e4;
+  color: #0d7c66;
+}
+
+.pos-kv-pay-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: 230px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+  padding: 4px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pos-kv-pay-more-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.pos-kv-pay-more-item:hover {
+  background-color: #f8fafc;
+}
+
+.pos-kv-pay-more-item.is-selected {
+  background-color: #f0fdfa;
+  color: #0f766e;
+}
+
+.pos-kv-pay-more-item svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #0d7c66;
+}
+
+.pos-kv-pay-more-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pos-kv-pay-more-desc {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 1px;
+  line-height: 1.3;
 }
 
 .pos-kv-radio-label {
@@ -4524,12 +4613,234 @@
   color: #334155;
 }
 
-.pos-kv-debt-box {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background-color: #fffbeb;
-  border: 1px solid #fde68a;
+/* Customer Debt Ledger (Flat, neutral POS accounting look) */
+.pos-kv-debt-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
   font-size: 12.5px;
+  color: #64748b;
+}
+
+.pos-kv-debt-pick-btn {
+  border: none;
+  background: transparent;
+  color: #0d7c66;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+.pos-kv-debt-pick-btn:hover {
+  text-decoration: underline;
+}
+
+.pos-kv-debt-ledger {
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pos-kv-debt-ledger-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.pos-kv-debt-ledger-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.pos-kv-debt-ledger-meta {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.pos-kv-debt-ledger-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pos-kv-debt-ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-kv-debt-val {
+  font-weight: 500;
+  color: #1e293b;
+}
+
+.pos-kv-debt-val.has-debt {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.pos-kv-debt-ledger-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+  margin-top: 1px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-kv-debt-ledger-total strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Split Payment Panel */
+.pos-kv-split-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.pos-kv-split-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pos-kv-split-reset {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.pos-kv-split-reset:hover {
+  color: #0f172a;
+}
+
+.pos-kv-split-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pos-kv-split-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pos-kv-split-label {
+  font-size: 12.5px;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.pos-kv-split-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pos-kv-split-fill-btn {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pos-kv-split-fill-btn:hover {
+  border-color: #0d7c66;
+  color: #0d7c66;
+  background-color: #f0fdfa;
+}
+
+.pos-kv-split-input {
+  width: 108px;
+  height: 26px;
+  border: none;
+  border-bottom: 1.5px solid #cbd5e1;
+  background: transparent;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-kv-split-input:focus {
+  border-bottom-color: #0d7c66;
+}
+
+.pos-kv-split-input:disabled {
+  color: #94a3b8;
+  border-bottom-color: #e2e8f0;
+  cursor: not-allowed;
+}
+
+.pos-kv-split-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 5px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-kv-split-qr-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 11.5px;
+  color: #334155;
 }
 
 .pos-kv-checkout-btn {
@@ -5919,6 +6230,96 @@
 
 .pos-kv-item-meta-left .pos-kv-stock-meta {
   margin-left: 0;
+}
+
+.pos-kv-matched-pill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #f0fdfa;
+  border: 1px solid #99f6e4;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pos-kv-batch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #475569;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.pos-kv-batch-toggle input[type="checkbox"] {
+  accent-color: #0d7c66;
+  cursor: pointer;
+}
+
+.pos-kv-expiry-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.pos-kv-expiry-picker:hover,
+.pos-kv-expiry-picker:focus-within {
+  border-color: #0d7c66;
+  background-color: #f0fdfa;
+  color: #0f766e;
+}
+
+.pos-kv-expiry-picker.has-value {
+  border-color: #99f6e4;
+  background-color: #f0fdfa;
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.pos-kv-expiry-icon {
+  flex-shrink: 0;
+  color: #0d7c66;
+}
+
+.pos-kv-expiry-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-kv-expiry-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.pos-kv-expiry-native::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .pos-kv-batch-chip {

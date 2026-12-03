@@ -310,11 +310,21 @@ export interface EditSupplierProductInput {
 export interface PurchaseOrderItem {
   id: string;
   code: string;
+  transactionType?: 'IMPORT' | 'RETURN';
   orderDate: string;
   deliveryDate?: string;
   branchName: string;
   totalAmount: number;
-  status: 'PENDING' | 'CONFIRMED' | 'PARTIALLY_RECEIVED' | 'COMPLETED' | 'CANCELLED';
+  status:
+    | 'PENDING'
+    | 'PENDING_APPROVAL'
+    | 'APPROVED'
+    | 'PENDING_SUPPLIER'
+    | 'CONFIRMED'
+    | 'PARTIALLY_RECEIVED'
+    | 'COMPLETED'
+    | 'CANCELLED'
+    | string;
 }
 
 export interface SupplierBranchAssignmentItem {

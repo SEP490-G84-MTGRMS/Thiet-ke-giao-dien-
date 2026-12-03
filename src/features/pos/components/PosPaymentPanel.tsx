@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FC } from 'react';
 import {
   Gift,
-  AlertTriangle,
-  BookOpen,
   User,
   QrCode,
   Ticket,
+  MoreVertical,
+  Split,
+  RotateCcw,
 } from 'lucide-react';
-import type { Customer } from '../types/pos.types';
+import type { Customer, PaymentMethod, SplitPaymentState } from '../types/pos.types';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { PosCustomerPicker } from './PosCustomerPicker';
 
@@ -39,10 +40,12 @@ interface Props {
   isLoyaltyEnabled?: boolean;
   appliedPromotions?: string[];
   giftItems?: { productName: string; quantity: number; unitName?: string; equivalentValue?: number; reason?: string }[];
-  paymentMethod: 'cash' | 'vietqr' | 'debt';
-  onPaymentMethodChange: (method: 'cash' | 'vietqr' | 'debt') => void;
+  paymentMethod: PaymentMethod;
+  onPaymentMethodChange: (method: PaymentMethod) => void;
   cashTendered: number;
   onCashTenderedChange: (val: number) => void;
+  splitPayment?: SplitPaymentState;
+  onSplitPaymentChange?: (next: SplitPaymentState) => void;
   onOpenVietQrModal: () => void;
   onSubmitCheckout: () => void;
   customerSearchList: Customer[];
@@ -106,6 +109,8 @@ export const PosPaymentPanel: FC<Props> = ({
   onPaymentMethodChange,
   cashTendered,
   onCashTenderedChange,
+  splitPayment,
+  onSplitPaymentChange,
   onOpenVietQrModal,
   onSubmitCheckout,
   customerSearchList,
@@ -121,11 +126,24 @@ export const PosPaymentPanel: FC<Props> = ({
 
   const [clockText, setClockText] = useState(formatNowShort);
   const [showVoucherInput, setShowVoucherInput] = useState(Boolean(couponCode));
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setClockText(formatNowShort()), 30_000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setIsMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isMoreMenuOpen]);
 
   useEffect(() => {
     if (!isStoreOwner && paymentMethod === 'debt') {
@@ -162,6 +180,93 @@ export const PosPaymentPanel: FC<Props> = ({
 
   const finalAmount = Math.max(0, subTotalBeforePoints - pointsDeduction);
   const changeAmount = Math.max(0, cashTendered - finalAmount);
+
+  const splitCash = Math.max(0, splitPayment?.cashAmount ?? 0);
+  const splitBank = Math.max(0, splitPayment?.bankAmount ?? 0);
+  const splitDebt = isStoreOwner ? Math.max(0, splitPayment?.debtAmount ?? 0) : 0;
+  const splitAllocatedTotal = splitCash + splitBank + splitDebt;
+  const splitRemaining = Math.max(0, finalAmount - splitAllocatedTotal);
+  const splitNonCashTotal = splitBank + splitDebt;
+  const splitNonCashExceeds = splitNonCashTotal > finalAmount;
+  const splitCashChange =
+    !splitNonCashExceeds && splitCash > 0 ? Math.max(0, splitAllocatedTotal - finalAmount) : 0;
+
+  const updateSplit = (patch: Partial<SplitPaymentState>) => {
+    onSplitPaymentChange?.({
+      cashAmount: patch.cashAmount !== undefined ? Math.max(0, patch.cashAmount) : splitCash,
+      bankAmount: patch.bankAmount !== undefined ? Math.max(0, patch.bankAmount) : splitBank,
+      debtAmount: isStoreOwner
+        ? patch.debtAmount !== undefined
+          ? Math.max(0, patch.debtAmount)
+          : splitDebt
+        : 0,
+    });
+  };
+
+  const handleActivateSplitPayment = () => {
+    setIsMoreMenuOpen(false);
+    if (paymentMethod !== 'mixed') {
+      if (paymentMethod === 'cash' && cashTendered > 0 && cashTendered < finalAmount) {
+        onSplitPaymentChange?.({
+          cashAmount: cashTendered,
+          bankAmount: Math.max(0, finalAmount - cashTendered),
+          debtAmount: 0,
+        });
+      } else if (!splitPayment || splitAllocatedTotal === 0) {
+        onSplitPaymentChange?.({ cashAmount: 0, bankAmount: 0, debtAmount: 0 });
+      }
+      onPaymentMethodChange('mixed');
+    }
+  };
+
+  const focusCustomerInput = () => {
+    const el = document.getElementById('customer_search') as HTMLInputElement | null;
+    el?.focus();
+  };
+
+  const renderCustomerDebtLedger = (debtAddAmount: number) => {
+    if (!customer || isWalkIn) {
+      return (
+        <div className="pos-kv-debt-empty">
+          <span>Chưa chọn khách hàng để ghi nợ</span>
+          <button type="button" className="pos-kv-debt-pick-btn" onClick={focusCustomerInput}>
+            Chọn khách (F4)
+          </button>
+        </div>
+      );
+    }
+
+    const currentDebt = Math.max(0, customer.currentDebt || 0);
+    const nextDebt = currentDebt + Math.max(0, debtAddAmount);
+    const debtCount = customer.debtCount || 0;
+
+    return (
+      <div className="pos-kv-debt-ledger">
+        <div className="pos-kv-debt-ledger-head">
+          <span className="pos-kv-debt-ledger-name">{customer.name}</span>
+          <span className="pos-kv-debt-ledger-meta">
+            {debtCount > 0 ? `${debtCount} đơn nợ` : 'Chưa phát sinh nợ'}
+          </span>
+        </div>
+        <div className="pos-kv-debt-ledger-rows">
+          <div className="pos-kv-debt-ledger-row">
+            <span>Nợ hiện tại</span>
+            <span className={`pos-kv-debt-val ${currentDebt > 0 ? 'has-debt' : ''}`}>
+              {currentDebt.toLocaleString('vi-VN')} đ
+            </span>
+          </div>
+          <div className="pos-kv-debt-ledger-row">
+            <span>Ghi nợ đơn này</span>
+            <span className="pos-kv-debt-val">+{debtAddAmount.toLocaleString('vi-VN')} đ</span>
+          </div>
+          <div className="pos-kv-debt-ledger-total">
+            <span>Tổng nợ sau đơn</span>
+            <strong>{nextDebt.toLocaleString('vi-VN')} đ</strong>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const quickCashOptions = buildQuickCashOptions(finalAmount);
 
@@ -362,6 +467,10 @@ export const PosPaymentPanel: FC<Props> = ({
                 }}
                 className="pos-kv-pay-input"
               />
+            ) : paymentMethod === 'mixed' ? (
+              <span className="pos-kv-sum-val pos-kv-sum-underline" style={{ fontWeight: 700 }}>
+                {splitAllocatedTotal.toLocaleString('vi-VN')}
+              </span>
             ) : (
               <span className="pos-kv-sum-val pos-kv-sum-underline" style={{ fontWeight: 700 }}>
                 {finalAmount.toLocaleString('vi-VN')}
@@ -370,7 +479,7 @@ export const PosPaymentPanel: FC<Props> = ({
           </div>
         </div>
 
-        {/* 4. Phương thức thanh toán 1 hàng ngang */}
+        {/* 4. Phương thức thanh toán 1 hàng ngang + Nút 3 chấm dọc cho Thanh toán kết hợp */}
         <div className="pos-kv-pay-methods">
           <label className="pos-kv-radio-label">
             <input
@@ -398,11 +507,61 @@ export const PosPaymentPanel: FC<Props> = ({
                 checked={paymentMethod === 'debt'}
                 onChange={() => onPaymentMethodChange('debt')}
               />
-              <span style={{ color: paymentMethod === 'debt' ? '#d97706' : undefined, fontWeight: paymentMethod === 'debt' ? 600 : 400 }}>
+              <span style={{ fontWeight: paymentMethod === 'debt' ? 600 : 400 }}>
                 Ghi nợ
               </span>
             </label>
           )}
+
+          <div className="pos-kv-pay-more-wrap" ref={moreMenuRef}>
+            <button
+              type="button"
+              className={`pos-kv-pay-more-btn ${paymentMethod === 'mixed' || isMoreMenuOpen ? 'active' : ''}`}
+              onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+              title="Thanh toán kết hợp (nhiều phương thức)"
+              aria-label="Tùy chọn thanh toán kết hợp"
+              aria-expanded={isMoreMenuOpen}
+            >
+              <MoreVertical size={16} />
+            </button>
+
+            {isMoreMenuOpen && (
+              <div className="pos-kv-pay-more-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`pos-kv-pay-more-item ${paymentMethod === 'mixed' ? 'is-selected' : ''}`}
+                  onClick={handleActivateSplitPayment}
+                >
+                  <Split size={14} />
+                  <div>
+                    <div className="pos-kv-pay-more-title">Thanh toán kết hợp</div>
+                    <div className="pos-kv-pay-more-desc">
+                      {isStoreOwner
+                        ? 'Chia tiền mặt, chuyển khoản, ghi nợ'
+                        : 'Chia tiền mặt và chuyển khoản'}
+                    </div>
+                  </div>
+                </button>
+                {paymentMethod === 'mixed' && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="pos-kv-pay-more-item"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onPaymentMethodChange('cash');
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    <div>
+                      <div className="pos-kv-pay-more-title">Quay lại 1 phương thức</div>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Chi tiết theo phương thức thanh toán */}
@@ -440,32 +599,163 @@ export const PosPaymentPanel: FC<Props> = ({
           </div>
         )}
 
-        {isStoreOwner && paymentMethod === 'debt' && (
-          <div className="pos-kv-debt-box">
-            {!customer ? (
-              <div style={{ color: '#b45309', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-                <span>Chọn khách hàng để ghi nợ.</span>
+        {isStoreOwner && paymentMethod === 'debt' && renderCustomerDebtLedger(finalAmount)}
+
+        {paymentMethod === 'mixed' && (
+          <div className="pos-kv-split-box">
+            <div className="pos-kv-split-header">
+              <span>Thanh toán kết hợp</span>
+              <button
+                type="button"
+                className="pos-kv-split-reset"
+                onClick={() => onPaymentMethodChange('cash')}
+              >
+                Đóng
+              </button>
+            </div>
+
+            <div className="pos-kv-split-rows">
+              {/* Tiền mặt */}
+              <div className="pos-kv-split-row">
+                <span className="pos-kv-split-label">Tiền mặt</span>
+                <div className="pos-kv-split-input-wrap">
+                  {splitRemaining > 0 && (
+                    <button
+                      type="button"
+                      className="pos-kv-split-fill-btn"
+                      onClick={() => updateSplit({ cashAmount: splitCash + splitRemaining })}
+                      title="Điền phần còn thiếu vào tiền mặt"
+                    >
+                      Còn lại
+                    </button>
+                  )}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={splitCash > 0 ? splitCash.toLocaleString('vi-VN') : ''}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '');
+                      updateSplit({ cashAmount: digits ? Number(digits) : 0 });
+                    }}
+                    className="pos-kv-split-input"
+                    aria-label="Số tiền mặt"
+                  />
+                </div>
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ fontWeight: 700, color: '#92400e', display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <BookOpen size={13} /> Sổ nợ: {customer.name}
+
+              {/* Chuyển khoản */}
+              <div className="pos-kv-split-row">
+                <span className="pos-kv-split-label">Chuyển khoản</span>
+                <div className="pos-kv-split-input-wrap">
+                  {splitRemaining > 0 && (
+                    <button
+                      type="button"
+                      className="pos-kv-split-fill-btn"
+                      onClick={() => updateSplit({ bankAmount: splitBank + splitRemaining })}
+                      title="Điền phần còn thiếu vào chuyển khoản"
+                    >
+                      Còn lại
+                    </button>
+                  )}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={splitBank > 0 ? splitBank.toLocaleString('vi-VN') : ''}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '');
+                      updateSplit({ bankAmount: digits ? Number(digits) : 0 });
+                    }}
+                    className="pos-kv-split-input"
+                    aria-label="Số tiền chuyển khoản"
+                  />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
-                  <span>Đang nợ ({customer.debtCount || 0} lần)</span>
-                  <strong style={{ color: customer.currentDebt > 0 ? '#dc2626' : '#16a34a' }}>
-                    {customer.currentDebt.toLocaleString('vi-VN')} đ
+              </div>
+
+              {/* Ghi nợ (Chủ cửa hàng) */}
+              {isStoreOwner && (
+                <div className="pos-kv-split-row">
+                  <span className="pos-kv-split-label">Ghi nợ</span>
+                  <div className="pos-kv-split-input-wrap">
+                    {!customer || isWalkIn ? (
+                      <button
+                        type="button"
+                        className="pos-kv-debt-pick-btn"
+                        onClick={focusCustomerInput}
+                      >
+                        Chọn khách
+                      </button>
+                    ) : (
+                      splitRemaining > 0 && (
+                        <button
+                          type="button"
+                          className="pos-kv-split-fill-btn"
+                          onClick={() => updateSplit({ debtAmount: splitDebt + splitRemaining })}
+                          title="Điền phần còn thiếu vào ghi nợ"
+                        >
+                          Còn lại
+                        </button>
+                      )
+                    )}
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      disabled={!customer || isWalkIn}
+                      value={splitDebt > 0 ? splitDebt.toLocaleString('vi-VN') : ''}
+                      placeholder="0"
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '');
+                        updateSplit({ debtAmount: digits ? Number(digits) : 0 });
+                      }}
+                      className="pos-kv-split-input"
+                      aria-label="Số tiền ghi nợ"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="pos-kv-split-footer">
+              {splitNonCashExceeds ? (
+                <>
+                  <span style={{ color: '#dc2626' }}>Chuyển khoản + Ghi nợ vượt quá cần trả</span>
+                  <strong style={{ color: '#dc2626' }}>
+                    +{(splitNonCashTotal - finalAmount).toLocaleString('vi-VN')} đ
                   </strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #fcd34d', paddingTop: 4, color: '#1e293b' }}>
-                  <span>Nợ sau đơn</span>
-                  <strong style={{ color: '#b45309' }}>
-                    {(customer.currentDebt + finalAmount).toLocaleString('vi-VN')} đ
+                </>
+              ) : splitRemaining > 0 ? (
+                <>
+                  <span>Còn thiếu</span>
+                  <strong style={{ color: '#dc2626' }}>
+                    {splitRemaining.toLocaleString('vi-VN')} đ
                   </strong>
-                </div>
+                </>
+              ) : splitCashChange > 0 ? (
+                <>
+                  <span>Tiền thừa trả khách</span>
+                  <strong style={{ color: '#15803d' }}>
+                    {splitCashChange.toLocaleString('vi-VN')} đ
+                  </strong>
+                </>
+              ) : (
+                <>
+                  <span>Trạng thái phân bổ</span>
+                  <strong style={{ color: '#0d7c66' }}>
+                    {finalAmount > 0 ? 'Đã đủ' : '0 đ'}
+                  </strong>
+                </>
+              )}
+            </div>
+
+            {splitBank > 0 && (
+              <div className="pos-kv-split-qr-hint">
+                <QrCode size={13} color="#0f766e" style={{ flexShrink: 0 }} />
+                <span>Sẽ tạo mã VietQR cho phần chuyển khoản {splitBank.toLocaleString('vi-VN')} đ</span>
               </div>
             )}
+
+            {isStoreOwner && splitDebt > 0 && renderCustomerDebtLedger(splitDebt)}
           </div>
         )}
       </div>
@@ -489,6 +779,8 @@ export const PosPaymentPanel: FC<Props> = ({
           ? disabledReason
           : paymentMethod === 'debt'
           ? 'GHI NỢ'
+          : paymentMethod === 'mixed' && splitBank > 0
+          ? 'THANH TOÁN & TẠO QR'
           : 'THANH TOÁN'}
       </button>
     </div>

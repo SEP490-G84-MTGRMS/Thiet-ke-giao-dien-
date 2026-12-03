@@ -755,6 +755,7 @@ export function buildCoreSeed() {
     imageUrl: p.imageUrl || `https://placehold.co/240x240/F0F6FF/0066FF?text=${encodeURIComponent(p.sku.slice(0, 8))}`,
     batchCode: `LOT-${String(idx + 1).padStart(3, '0')}-26`,
     expiryDate: dateOnlyFromNow(p.expDays),
+    hasBatches: p.categoryId !== 'c1000000-0000-4000-8000-000000000006',
     units: p.units,
     unitConversions: p.units,
     branchStocks: [
