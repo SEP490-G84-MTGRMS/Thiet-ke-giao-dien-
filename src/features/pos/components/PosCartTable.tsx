@@ -101,15 +101,42 @@ export function getCartStockViolations(cart: CartItem[]): Record<string, CartSto
   return violations;
 }
 
+export interface CartItemGroup {
+  key: string;
+  items: CartItem[];
+}
+
+export function groupCartItemsByBatch(cart: CartItem[]): CartItemGroup[] {
+  const groups: CartItemGroup[] = [];
+  const byKey = new Map<string, CartItemGroup>();
+
+  for (const item of cart) {
+    const isStandalone = Boolean(item.packageId) || item.id.startsWith('manual-');
+    const key = isStandalone ? item.id : `${item.product.id}::${item.batchId || '__AUTO__'}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      const next: CartItemGroup = { key, items: [item] };
+      byKey.set(key, next);
+      groups.push(next);
+    }
+  }
+
+  return groups;
+}
+
 interface Props {
   cart: CartItem[];
   onUpdateQuantity: (id: string, quantity: number) => void;
   onRemoveItem: (id: string) => void;
+  onRemoveItems?: (ids: string[]) => void;
   onUpdateItemDiscount: (id: string, discount: number, type: 'vnd' | 'percent') => void;
   onUpdateItemUnit?: (id: string, unitName: string, price: number, unitId?: string) => void;
   onOpenBelowCostWarning: (item: CartItem) => void;
   onOpenCatalogModal?: () => void;
   onOpenInventoryLookup?: (product?: Product, cartItemId?: string) => void;
+  onAddAnotherUnitForItem?: (item: CartItem) => void;
   onAddSalesLine?: () => void;
   onOpenProductSearch?: () => void;
   onUpdateManualItem?: (
@@ -139,8 +166,10 @@ export const PosCartTable: FC<Props> = ({
   cart,
   onUpdateQuantity,
   onRemoveItem,
+  onRemoveItems,
   onUpdateItemUnit,
   onOpenInventoryLookup,
+  onAddAnotherUnitForItem,
   onAddSalesLine,
   onUpdateManualItem,
   onManualSkuLookup,
@@ -150,6 +179,7 @@ export const PosCartTable: FC<Props> = ({
   stockViolations = {},
 }) => {
   const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const cartGroups = groupCartItemsByBatch(cart);
 
   const categoryOptions = Array.from(
     new Set([
@@ -165,9 +195,226 @@ export const PosCartTable: FC<Props> = ({
     <div className="pos-kv-cart-wrap">
       {/* Danh sách thẻ sản phẩm */}
       <div className="pos-kv-cart-list">
-        {cart.length > 0 ? (
+        {cartGroups.length > 0 ? (
           <>
-            {cart.map((item, index) => {
+            {cartGroups.map((group, index) => {
+              if (group.items.length > 1) {
+                const primary = group.items[0];
+                const baseAvailableQty =
+                  primary.batchId && primary.availableQty != null
+                    ? primary.availableQty
+                    : primary.product.quantityOnHand;
+                const baseUnitClean = cleanUnitName(primary.product.baseUnit || '');
+                const totalRequestedBase = group.items.reduce(
+                  (sum, it) => sum + Math.max(0, Number(it.quantity) || 0) * resolveCartItemConversionRate(it),
+                  0
+                );
+                const groupTotalAmount = group.items.reduce((sum, it) => sum + it.totalAmount, 0);
+                const groupViolation = group.items.map((it) => stockViolations[it.id]).find(Boolean);
+                const hasFefoDiscount = Boolean((primary.fefoDiscountPercent || 0) > 0);
+                const canAddMoreUnits = Boolean(
+                  !primary.packageId &&
+                    onAddAnotherUnitForItem &&
+                    primary.product.unitPrices &&
+                    primary.product.unitPrices.length > group.items.length
+                );
+
+                return (
+                  <div
+                    key={group.key}
+                    className={`pos-kv-item-card is-batch-group ${groupViolation ? 'has-error' : ''}`}
+                  >
+                    {/* Header dùng chung 1 lần cho toàn bộ lô */}
+                    <div className="pos-kv-item-main">
+                      <span className="pos-kv-item-index">{index + 1}</span>
+
+                      <button
+                        type="button"
+                        className="pos-kv-item-del"
+                        onClick={() => {
+                          const ids = group.items.map((it) => it.id);
+                          if (onRemoveItems) {
+                            onRemoveItems(ids);
+                          } else {
+                            ids.forEach((id) => onRemoveItem(id));
+                          }
+                        }}
+                        title="Xóa toàn bộ sản phẩm / lô này"
+                        aria-label="Xóa toàn bộ lô sản phẩm"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+
+                      <span className="pos-kv-item-sku">{primary.product.sku}</span>
+
+                      <div className="pos-kv-item-name" title={primary.product.name}>
+                        {primary.product.name}
+                      </div>
+                    </div>
+
+                    {/* Thanh thông tin lô & tồn tổng hợp 1 lần cho cả khối */}
+                    <div className="pos-kv-group-meta">
+                      {primary.batchId && primary.batchCode && (
+                        <span className="pos-kv-batch-chip">
+                          {primary.batchCode}
+                          {primary.expiryDate
+                            ? ` - ${new Date(primary.expiryDate).toLocaleDateString('vi-VN')}`
+                            : ''}
+                        </span>
+                      )}
+
+                      {hasFefoDiscount && (
+                        <span className="pos-kv-fefo-tag">-{primary.fefoDiscountPercent}%</span>
+                      )}
+
+                      {groupViolation ? (
+                        <span className="pos-kv-stock-error" title={groupViolation.message}>
+                          <AlertTriangle size={12} />
+                          {primary.batchId ? 'Tồn lô' : 'Tồn'}:{' '}
+                          {baseAvailableQty.toLocaleString('vi-VN')} {baseUnitClean} · Đã lấy:{' '}
+                          {totalRequestedBase.toLocaleString('vi-VN')} {baseUnitClean}
+                        </span>
+                      ) : (
+                        <span className="pos-kv-stock-meta">
+                          {primary.batchId ? 'Tồn lô' : 'Tồn'}:{' '}
+                          <b>{baseAvailableQty.toLocaleString('vi-VN')}</b> {baseUnitClean} · Đã lấy:{' '}
+                          <b>{totalRequestedBase.toLocaleString('vi-VN')}</b> {baseUnitClean}
+                        </span>
+                      )}
+
+                      {onOpenInventoryLookup && (
+                        <button
+                          type="button"
+                          className="pos-kv-batch-link"
+                          onClick={() => onOpenInventoryLookup(primary.product)}
+                        >
+                          Chọn lô
+                        </button>
+                      )}
+
+                      {canAddMoreUnits && (
+                        <button
+                          type="button"
+                          className="pos-kv-batch-link"
+                          onClick={() => onAddAnotherUnitForItem?.(primary)}
+                          title="Thêm đơn vị tính khác cùng lô hàng này"
+                        >
+                          + Thêm ĐVT
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Danh sách các dòng ĐVT gộp chung trong cùng 1 khối */}
+                    <div className="pos-kv-group-lines">
+                      {group.items.map((item) => {
+                        const discountPerUnit = Math.max(0, item.unitPrice - item.actualPrice);
+                        const itemRate = resolveCartItemConversionRate(item);
+                        const itemViolation = stockViolations[item.id];
+                        return (
+                          <div key={item.id} className="pos-kv-group-line">
+                            <div className="pos-kv-group-line-left">
+                              <button
+                                type="button"
+                                className="pos-kv-group-line-del"
+                                onClick={() => onRemoveItem(item.id)}
+                                title={`Xóa dòng ${cleanUnitName(item.unit)}`}
+                                aria-label={`Xóa dòng ${cleanUnitName(item.unit)}`}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+
+                              <div className="pos-kv-item-unit">
+                                {item.product.unitPrices && item.product.unitPrices.length > 1 ? (
+                                  <PosSelectDropdown
+                                    value={item.unitId || item.unit}
+                                    options={item.product.unitPrices.map((u) => ({
+                                      value: u.unitId || u.unitName,
+                                      label: cleanUnitName(u.unitName),
+                                    }))}
+                                    onChange={(val) => {
+                                      const matched = item.product.unitPrices?.find(
+                                        (u) => (u.unitId && u.unitId === val) || u.unitName === val
+                                      );
+                                      if (matched && onUpdateItemUnit) {
+                                        onUpdateItemUnit(item.id, matched.unitName, matched.price, matched.unitId);
+                                      }
+                                    }}
+                                    title="Đổi đơn vị tính"
+                                    ariaLabel="Đổi đơn vị tính"
+                                    variant="pill"
+                                    minWidth={112}
+                                  />
+                                ) : (
+                                  <span className="pos-kv-unit-pill">{cleanUnitName(item.unit)}</span>
+                                )}
+                              </div>
+
+                              {itemRate > 1 && (
+                                <span className="pos-kv-group-rate">
+                                  ×{itemRate} {baseUnitClean}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="pos-kv-item-qty">
+                              <input
+                                type="number"
+                                min={1}
+                                max={999}
+                                step={1}
+                                value={item.quantity}
+                                onChange={(e) => {
+                                  const val = Number(e.target.value);
+                                  if (Number.isFinite(val)) onUpdateQuantity(item.id, val);
+                                }}
+                                className={`pos-kv-underline-input ${itemViolation ? 'is-error' : ''}`}
+                                title={itemViolation ? itemViolation.message : 'Số lượng'}
+                              />
+                            </div>
+
+                            <div className="pos-kv-item-price">
+                              {discountPerUnit > 0 ? (
+                                <div className="pos-kv-price-discounted">
+                                  <span className="pos-kv-price-old">{item.unitPrice.toLocaleString('vi-VN')}</span>
+                                  <span className="pos-kv-price-new">{item.actualPrice.toLocaleString('vi-VN')}</span>
+                                </div>
+                              ) : (
+                                <span className="pos-kv-price-plain">{item.unitPrice.toLocaleString('vi-VN')}</span>
+                              )}
+                            </div>
+
+                            <div className="pos-kv-item-total">{item.totalAmount.toLocaleString('vi-VN')}</div>
+
+                            <button
+                              type="button"
+                              className="pos-kv-item-plus"
+                              onClick={() => onUpdateQuantity(item.id, Math.min(999, item.quantity + 1))}
+                              title="Tăng số lượng (+1)"
+                              aria-label="Tăng số lượng"
+                            >
+                              <Plus size={15} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Tổng cộng của cả khối */}
+                    <div className="pos-kv-group-footer">
+                      <span className={groupViolation ? 'pos-kv-group-footer-err' : 'pos-kv-group-footer-note'}>
+                        {groupViolation
+                          ? groupViolation.message
+                          : `Tổng quy đổi: ${totalRequestedBase.toLocaleString('vi-VN')} / ${baseAvailableQty.toLocaleString('vi-VN')} ${baseUnitClean}`}
+                      </span>
+                      <span className="pos-kv-group-footer-total">
+                        Tổng lô: <b>{groupTotalAmount.toLocaleString('vi-VN')}</b>
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+
+              const item = group.items[0];
               const discountPerUnit = Math.max(0, item.unitPrice - item.actualPrice);
               const hasFefoDiscount = Boolean((item.fefoDiscountPercent || 0) > 0);
               const baseAvailableQty =
@@ -379,6 +626,20 @@ export const PosCartTable: FC<Props> = ({
                             Chọn lô
                           </button>
                         )}
+
+                        {!item.packageId &&
+                          onAddAnotherUnitForItem &&
+                          item.product.unitPrices &&
+                          item.product.unitPrices.length > 1 && (
+                            <button
+                              type="button"
+                              className="pos-kv-batch-link"
+                              onClick={() => onAddAnotherUnitForItem(item)}
+                              title="Thêm đơn vị tính khác cùng lô hàng này (VD: mua thêm Thùng hoặc Hộp lẻ)"
+                            >
+                              + Thêm ĐVT
+                            </button>
+                          )}
 
                         {hasFefoDiscount && (
                           <span className="pos-kv-fefo-tag">

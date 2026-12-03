@@ -45,6 +45,7 @@ export interface ProductResponse {
 }
 
 export interface ProductQueryFilter {
+  branchId?: string;
   searchTerm?: string;
   skus?: string[];
   names?: string[];

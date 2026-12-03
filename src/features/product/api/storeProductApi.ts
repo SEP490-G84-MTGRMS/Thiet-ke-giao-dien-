@@ -236,6 +236,7 @@ export const storeProductApi = {
     input: EditStoreProductInput
   ): Promise<void> => {
     await httpClient.put(`/branches/${storeId}/products/${productId}`, {
+      name: input.name?.trim() || undefined,
       retailPrice: input.retailPrice,
       unitPrices: input.unitPrices?.map((u) => ({
         unitId: u.unitId || undefined,

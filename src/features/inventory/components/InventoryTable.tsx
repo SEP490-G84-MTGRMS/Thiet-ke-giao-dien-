@@ -322,16 +322,9 @@ export const InventoryTable: FC<Props> = ({
                     <td style={{ ...tdBase, textAlign: 'center' }}>
                       <span
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          padding: '2px 7px',
-                          borderRadius: 6,
-                          fontSize: 10.5,
+                          fontSize: 12,
                           fontWeight: 600,
-                          backgroundColor: badge.bg,
                           color: badge.color,
-                          border: `1px solid ${badge.border}`,
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -345,7 +338,7 @@ export const InventoryTable: FC<Props> = ({
                         <button
                           type="button"
                           onClick={() => onViewBatches(item)}
-                          title="Mở màn hạn sử dụng để xem từng lô của sản phẩm này"
+                          title="Xem chi tiết tồn kho theo lô & hạn sử dụng"
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -363,7 +356,7 @@ export const InventoryTable: FC<Props> = ({
                           }}
                         >
                           <Hourglass size={12} />
-                          <span>HSD</span>
+                          <span>Chi tiết</span>
                         </button>
                       </td>
                   </tr>
@@ -401,7 +394,7 @@ export const InventoryTable: FC<Props> = ({
         currentPage={pageIndex}
         pageSize={pageSize}
         totalItems={totalCount}
-        pageSizeOptions={[10, 15, 20, 50]}
+        pageSizeOptions={[15, 20, 30, 50]}
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
         itemLabel="dòng tồn kho"

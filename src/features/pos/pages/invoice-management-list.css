@@ -87,17 +87,16 @@ main .invoice-management.pos-shift-page-root,
   padding-bottom: 0;
 }
 
-/* Cuộn gọn bên trong thân bảng, lấp đầy màn hình nhưng luôn chừa chỗ cho phân trang ở mép dưới */
+.invoice-management .so-list-table-card .pos-shift-card-header {
+  flex-shrink: 0;
+}
+
+/* Cuộn gọn bên trong thân bảng, lấp đầy toàn bộ chiều cao giữa header bảng và thanh phân trang */
 .invoice-management .so-list-table-card .pos-shift-table-responsive {
   flex: 1 1 0%;
   min-height: 0;
-  max-height: calc(100vh - 265px);
+  max-height: none;
   overflow: auto;
-}
-
-main .invoice-management .so-list-table-card .pos-shift-table-responsive,
-.so-main-content .invoice-management .so-list-table-card .pos-shift-table-responsive {
-  max-height: calc(100vh - 330px);
 }
 
 @media (max-width: 1366px) {
@@ -107,12 +106,14 @@ main .invoice-management .so-list-table-card .pos-shift-table-responsive,
 }
 
 @media (max-width: 1024px) {
+  .pos-layout-root,
+  .pos-layout-main,
   .invoice-management.pos-shift-page-root,
   main .invoice-management.pos-shift-page-root,
   .so-main-content .invoice-management.pos-shift-page-root {
-    height: auto;
-    max-height: none;
-    overflow: visible;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   .invoice-management .pos-shift-body-container {
@@ -125,9 +126,7 @@ main .invoice-management .so-list-table-card .pos-shift-table-responsive,
     overflow: visible;
   }
 
-  .invoice-management .so-list-table-card .pos-shift-table-responsive,
-  main .invoice-management .so-list-table-card .pos-shift-table-responsive,
-  .so-main-content .invoice-management .so-list-table-card .pos-shift-table-responsive {
+  .invoice-management .so-list-table-card .pos-shift-table-responsive {
     max-height: 62vh;
   }
 }

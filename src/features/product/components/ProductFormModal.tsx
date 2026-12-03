@@ -185,7 +185,7 @@ const ToggleSwitch: React.FC<{ checked: boolean; disabled?: boolean; label?: str
         left: checked ? 21 : 3,
         width: 16,
         height: 16,
-        borderRadius: '50%',
+        borderRadius: 4,
         background: '#FFFFFF',
         boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
         transition: 'left 0.15s ease',
