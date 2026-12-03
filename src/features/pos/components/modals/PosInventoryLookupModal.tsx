@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FC } from 'react';
 import { X } from 'lucide-react';
-import type { Product } from '../../types/pos.types';
+import type { CartItem, Product } from '../../types/pos.types';
 import { httpClient } from '../../../../api/httpClient';
 import { PosProductSearchInput } from '../PosProductSearchInput';
+import { resolveCartItemConversionRate } from '../PosCartTable';
 
 interface Props {
   isOpen: boolean;
@@ -11,6 +12,8 @@ interface Props {
   currentBranchId: string;
   currentBranchName: string;
   products: Product[];
+  initialProductId?: string | null;
+  cart?: CartItem[];
   onSelectBatchToCart?: (
     product: Product,
     batchId?: string,
@@ -49,6 +52,24 @@ const formatDate = (value?: string | null) =>
 
 const cleanUnit = (unit?: string) => (unit || '').replace(/\s*\([^)]*\)/g, '').trim();
 
+const formatBatchUnitBreakdown = (product: Product, availableQty: number): string | null => {
+  const units = Array.isArray(product.unitPrices) ? product.unitPrices : [];
+  const largestUnit = units
+    .filter((u) => Number(u.conversionRate) > 1)
+    .sort((a, b) => Number(b.conversionRate) - Number(a.conversionRate))[0];
+  if (!largestUnit) return null;
+  const rate = Number(largestUnit.conversionRate);
+  if (!(rate > 1)) return null;
+  const whole = Math.floor((availableQty + 1e-6) / rate);
+  const remainder = Math.max(0, availableQty - whole * rate);
+  const largeName = cleanUnit(largestUnit.unitName);
+  const baseName = cleanUnit(product.baseUnit);
+  if (whole <= 0) return null;
+  return remainder > 1e-6
+    ? `${formatQuantity(whole)} ${largeName} + ${formatQuantity(remainder)} ${baseName}`
+    : `${formatQuantity(whole)} ${largeName}`;
+};
+
 const getLocalTodayYmd = (): string => {
   const now = new Date();
   const y = now.getFullYear();
@@ -62,6 +83,8 @@ export const PosInventoryLookupModal: FC<Props> = ({
   onClose,
   currentBranchId,
   products,
+  initialProductId,
+  cart = [],
   onSelectBatchToCart,
 }) => {
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -70,6 +93,18 @@ export const PosInventoryLookupModal: FC<Props> = ({
   const [loadingSamples, setLoadingSamples] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const inCartBaseByBatch = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cart) {
+      if (!item.batchId || item.packageId || item.id.startsWith('manual-')) continue;
+      const rate = resolveCartItemConversionRate(item);
+      const qtyBase = Math.max(0, Number(item.quantity) || 0) * rate;
+      const key = `${item.product.id}::${item.batchId}`;
+      map.set(key, (map.get(key) ?? 0) + qtyBase);
+    }
+    return map;
+  }, [cart]);
 
   type SellablePackage = {
     id: string;
@@ -87,8 +122,10 @@ export const PosInventoryLookupModal: FC<Props> = ({
   useEffect(() => {
     if (!isOpen) {
       setSelectedProductId('');
+    } else if (initialProductId) {
+      setSelectedProductId(initialProductId);
     }
-  }, [isOpen]);
+  }, [isOpen, initialProductId]);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === selectedProductId) ?? null,
@@ -263,6 +300,33 @@ export const PosInventoryLookupModal: FC<Props> = ({
             )}
           </div>
 
+          {selectedProduct && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '7px 12px',
+                marginBottom: 10,
+                borderRadius: 8,
+                backgroundColor: '#f0fdfa',
+                border: '1px solid #99f6e4',
+                fontSize: 12.5,
+                color: '#0f766e',
+              }}
+            >
+              <span>
+                Đang xem lô của: <b>{selectedProduct.name}</b> ({selectedProduct.sku})
+              </span>
+              {selectedProduct.unitPrices && selectedProduct.unitPrices.length > 1 && (
+                <span style={{ fontSize: 11.5, color: '#115e59', whiteSpace: 'nowrap' }}>
+                  Hỗ trợ chọn nhiều ĐVT trên cùng lô
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Khu vực danh sách lô cố định chiều cao & cuộn dọc */}
           <div
             style={{
@@ -353,6 +417,22 @@ export const PosInventoryLookupModal: FC<Props> = ({
                           <b>
                             {formatQuantity(batch.availableQty)} {cleanUnit(selectedProduct.baseUnit)}
                           </b>
+                          {(() => {
+                            const breakdown = formatBatchUnitBreakdown(selectedProduct, batch.availableQty);
+                            const inCartQty = inCartBaseByBatch.get(`${selectedProduct.id}::${batch.batchId}`) ?? 0;
+                            return (
+                              <>
+                                {breakdown && (
+                                  <div style={{ fontSize: 11, color: '#64748b' }}>({breakdown})</div>
+                                )}
+                                {inCartQty > 0 && (
+                                  <div style={{ fontSize: 11, color: '#0f766e', fontWeight: 600 }}>
+                                    Trong đơn: {formatQuantity(inCartQty)} {cleanUnit(selectedProduct.baseUnit)}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                         </td>
                         <td style={{ textAlign: 'right' }}>
                           {batch.daysLeft != null && batch.daysLeft < 0 ? (

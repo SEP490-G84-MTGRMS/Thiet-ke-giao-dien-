@@ -1809,6 +1809,7 @@ export const InvoiceManagementPage: FC = () => {
                             cursor: 'pointer',
                             backgroundColor: isExpanded ? '#f0fdfa' : undefined,
                           }}
+                          title={isExpanded ? 'Bấm vào dòng để đóng chi tiết' : 'Bấm vào dòng để xem chi tiết'}
                           onClick={() => toggleExpand(inv.invoiceId)}
                         >
                           <td>
@@ -1994,15 +1995,7 @@ export const InvoiceManagementPage: FC = () => {
                             </span>
                           </td>
                           <td style={{ textAlign: 'left' }} onClick={(e) => e.stopPropagation()}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, justifyContent: 'flex-start' }}>
-                              <button
-                                type="button"
-                                className="pos-btn-secondary-pill"
-                                style={{ height: 26, padding: '0 8px', fontSize: 11 }}
-                                onClick={() => toggleExpand(inv.invoiceId)}
-                              >
-                                {isExpanded ? 'Đóng' : 'Chi tiết'}
-                              </button>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, justifyContent: 'flex-start', alignItems: 'center' }}>
                               <button
                                 type="button"
                                 className="pos-btn-secondary-pill"
@@ -2028,10 +2021,11 @@ export const InvoiceManagementPage: FC = () => {
                                   <span>Đổi/Trả</span>
                                 </button>
                               )}
-                              {isCompleted ? null : inv.status === 'PENDING_PAYMENT' ? (
+                              {!isCompleted && inv.status === 'PENDING_PAYMENT' && (
                                 <button
                                   type="button"
                                   className="pos-btn-secondary-pill"
+                                  style={{ height: 26, padding: '0 8px', fontSize: 11 }}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setCancelReason('Khách không chuyển khoản / hủy đơn chờ');
@@ -2041,10 +2035,6 @@ export const InvoiceManagementPage: FC = () => {
                                 >
                                   Hủy đơn chờ
                                 </button>
-                              ) : isDebt ? null : (
-                                <span style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', alignSelf: 'center' }}>
-                                  Đã hủy
-                                </span>
                               )}
                             </div>
                           </td>
@@ -2439,6 +2429,7 @@ export const InvoiceManagementPage: FC = () => {
                               cursor: 'pointer',
                               backgroundColor: isExpanded ? '#f0fdfa' : undefined,
                             }}
+                            title={isExpanded ? 'Bấm vào dòng để đóng chi tiết' : 'Bấm vào dòng để xem chi tiết'}
                             onClick={() => toggleExpandPreOrder(pre.preOrderId)}
                           >
                             <td>
@@ -2505,19 +2496,7 @@ export const InvoiceManagementPage: FC = () => {
                             </td>
                             <td style={{ textAlign: 'left' }} onClick={(e) => e.stopPropagation()}>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 5, flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  className="pos-btn-secondary-pill"
-                                  style={{ height: 26, padding: '0 8px', fontSize: 11, whiteSpace: 'nowrap' }}
-                                  onClick={() => toggleExpandPreOrder(pre.preOrderId)}
-                                >
-                                  {isExpanded ? 'Đóng' : 'Chi tiết'}
-                                </button>
-                                {pre.status === 'CANCELLED' ? (
-                                  <span style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic' }}>
-                                    Đã hủy
-                                  </span>
-                                ) : pre.status === 'COMPLETED' ? (
+                                {pre.status === 'CANCELLED' ? null : pre.status === 'COMPLETED' ? (
                                   <>
                                     <button
                                       type="button"
