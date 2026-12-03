@@ -207,16 +207,30 @@ export function seedInventoryCatalog(): Record<string, any[]> {
     'f1000000-0000-4000-8000-000000000005',
   ]);
 
-  branches.forEach((branch) => {
-    // Leave a few products unassigned in CN-Q7 and KHO-TT so "Assign Products" has candidates
-    const limit =
-      branch.id === 'b1000000-0000-4000-8000-000000000001'
-        ? products.length
-        : branch.id === 'b1000000-0000-4000-8000-000000000002'
-          ? Math.max(1, products.length - 4)
-          : Math.max(1, products.length - 6);
+  const onlyBranchQ1Skus = new Set(['AN-TRA-XANH-500', 'BANH-COSY-240', 'CAFE-NESCAFE-20']);
+  const onlyBranchQ7Skus = new Set(['BONG-CAI-DL-500']);
+  const sharedProducts = products.filter(
+    (p) => !onlyBranchQ1Skus.has(p.sku) && !onlyBranchQ7Skus.has(p.sku)
+  );
 
-    products.slice(0, limit).forEach((p, idx) => {
+  branches.forEach((branch) => {
+    // Keep branch-exclusive items + leave a few shared products unassigned in CN-Q7 and KHO-TT
+    let branchProducts: any[];
+    if (branch.id === 'b1000000-0000-4000-8000-000000000001') {
+      branchProducts = [
+        ...sharedProducts,
+        ...products.filter((p) => onlyBranchQ1Skus.has(p.sku)),
+      ];
+    } else if (branch.id === 'b1000000-0000-4000-8000-000000000002') {
+      branchProducts = [
+        ...sharedProducts.slice(0, Math.max(1, sharedProducts.length - 4)),
+        ...products.filter((p) => onlyBranchQ7Skus.has(p.sku)),
+      ];
+    } else {
+      branchProducts = sharedProducts.slice(0, Math.max(1, sharedProducts.length - 6));
+    }
+
+    branchProducts.forEach((p, idx) => {
       const branchStockEntry = (p.branchStocks || []).find((bs: any) => bs.branchId === branch.id);
       const currentStock = Number(branchStockEntry?.quantity ?? p.stockQuantity ?? 0);
       const minStockLevel = lowStockSkus.has(p.sku) ? currentStock + 15 : 15;

@@ -105,6 +105,7 @@ export interface AssignStoreProductInput {
 }
 
 export interface EditStoreProductInput {
+  name?: string;
   retailPrice: number;
   unitPrices?: StoreProductUnitPrice[];
   minStockLevel?: number;

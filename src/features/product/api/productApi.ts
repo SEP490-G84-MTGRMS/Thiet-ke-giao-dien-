@@ -88,6 +88,10 @@ export const productApi = {
       PageSize: filter.pageSize ?? 20,
     };
 
+    if (filter.branchId && filter.branchId.trim() !== '' && filter.branchId !== 'ALL') {
+      params.BranchId = filter.branchId.trim();
+    }
+
     if (filter.searchTerm && filter.searchTerm.trim() !== '') {
       params.SearchTerm = filter.searchTerm.trim();
     }
