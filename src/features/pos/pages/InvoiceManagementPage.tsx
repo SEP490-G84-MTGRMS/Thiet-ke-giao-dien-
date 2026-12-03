@@ -23,6 +23,7 @@ import {
   Gift,
   Loader2,
   Eye,
+  Split,
 } from 'lucide-react';
 import { TablePagination, ConfirmDialog, SortableHeader, useTableSort } from '../../../components/common';
 import { AdminToast, type ToastState } from '../../admin/components';
@@ -456,7 +457,7 @@ export const InvoiceManagementPage: FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [customerQuery, setCustomerQuery] = useState('');
   const [timePreset, setTimePreset] = useState<'all' | 'today' | 'yesterday' | 'week' | 'month'>('all');
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState<'ALL' | 'VIETQR' | 'CASH' | 'DEBT' | 'CREDIT'>('ALL');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<'ALL' | 'VIETQR' | 'CASH' | 'DEBT' | 'CREDIT' | 'MIXED'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETED' | 'CANCELLED' | 'RETURNED' | 'PENDING_PAYMENT'>(showPendingPayments ? 'PENDING_PAYMENT' : 'ALL');
   const [preOrderStatusFilter, setPreOrderStatusFilter] = useState<'ALL' | 'RESERVED' | 'COMPLETED' | 'CANCELLED'>('ALL');
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
@@ -567,6 +568,26 @@ export const InvoiceManagementPage: FC = () => {
       o.status === 'PendingPickup'
     );
     const isDebtMethod = o.paymentMethod === 'DEBT' || o.paymentMethod === 'CREDIT';
+    const isMixedMethod = o.paymentMethod === 'MIXED';
+    const paymentSplits: Array<{ method: 'CASH' | 'BANK' | 'VIETQR' | 'CREDIT' | 'DEBT'; amount: number }> = Array.isArray(o.paymentSplits)
+      ? o.paymentSplits
+          .map((s: any) => ({
+            method: String(s?.method || 'CASH').toUpperCase() as 'CASH' | 'BANK' | 'VIETQR' | 'CREDIT' | 'DEBT',
+            amount: Math.max(0, Number(s?.amount || 0)),
+          }))
+          .filter((s: { amount: number }) => s.amount > 0)
+      : [];
+    const mixedPaidAmount = isMixedMethod
+      ? paymentSplits
+          .filter((s) => s.method !== 'CREDIT' && s.method !== 'DEBT')
+          .reduce((sum, s) => sum + s.amount, 0)
+      : 0;
+    const mixedDebtAmount = isMixedMethod
+      ? paymentSplits
+          .filter((s) => s.method === 'CREDIT' || s.method === 'DEBT')
+          .reduce((sum, s) => sum + s.amount, 0)
+      : 0;
+
     return {
       orderUuid: o.id,
       invoiceId: o.orderCode || o.id,
@@ -582,15 +603,24 @@ export const InvoiceManagementPage: FC = () => {
       customerPhone: o.customerPhone || '',
       note: o.note || '',
       paymentMethod: o.paymentMethod || 'CASH',
-      paymentMethodLabel:
-        o.paymentMethod === 'VIETQR' || o.paymentMethod === 'BANK'
+      paymentMethodLabel: isMixedMethod
+        ? 'Thanh toán kết hợp'
+        : o.paymentMethod === 'VIETQR' || o.paymentMethod === 'BANK'
           ? 'Chuyển khoản VietQR'
           : isDebtMethod
             ? 'Ghi nợ'
             : 'Tiền mặt',
+      paymentSplits,
       totalMerchandiseAmount: o.totalAmount || 0,
       totalDiscount: o.discountAmount || 0,
-      finalPaidAmount: o.status === 'PendingPayment' ? 0 : isDebtMethod ? (o.depositAmount || 0) : (o.finalAmount || 0),
+      finalPaidAmount:
+        o.status === 'PendingPayment'
+          ? 0
+          : isMixedMethod
+            ? mixedPaidAmount
+            : isDebtMethod
+              ? (o.depositAmount || 0)
+              : (o.finalAmount || 0),
       appliedPromotionId: o.appliedPromotionId || null,
       appliedPromotionSummary: o.appliedPromotionSummary || null,
       promotionDiscountAmount: o.promotionDiscountAmount || 0,
@@ -598,8 +628,12 @@ export const InvoiceManagementPage: FC = () => {
       voucherDiscountAmount: o.voucherDiscountAmount || 0,
       pointsRedeemed: o.pointsRedeemed || 0,
       pointsDiscountAmount: o.pointsDiscountAmount || 0,
-      debtAmount: isDebtMethod ? Math.max(0, (o.finalAmount || 0) - (o.depositAmount || 0)) : 0,
-      paidDebtAmount: isDebtMethod ? (o.depositAmount || 0) : 0,
+      debtAmount: isMixedMethod
+        ? mixedDebtAmount
+        : isDebtMethod
+          ? Math.max(0, (o.finalAmount || 0) - (o.depositAmount || 0))
+          : 0,
+      paidDebtAmount: isMixedMethod ? mixedPaidAmount : isDebtMethod ? (o.depositAmount || 0) : 0,
       debtPaymentRecords: [],
       status: o.status === 'Cancelled' ? 'CANCELLED' : o.status === 'PendingPayment' ? 'PENDING_PAYMENT' : 'COMPLETED',
       statusLabel: o.status === 'Cancelled' ? 'Đã hủy' : o.status === 'PendingPayment' ? 'Chờ chuyển khoản' : 'Hoàn thành',
@@ -932,9 +966,21 @@ export const InvoiceManagementPage: FC = () => {
       pointsDiscountAmount: printingInvoice.pointsDiscountAmount || 0,
       pointsRedeemed: printingInvoice.pointsRedeemed || undefined,
       vatAmount: 0,
-      finalAmount: printingInvoice.finalPaidAmount,
+      finalAmount: printingInvoice.finalPaidAmount + (printingInvoice.debtAmount || 0),
       finalAmountInWords: '',
       paymentMethodText: printingInvoice.paymentMethodLabel || 'Tiền mặt',
+      paymentSplits:
+        printingInvoice.paymentSplits && printingInvoice.paymentSplits.length > 0
+          ? printingInvoice.paymentSplits.map((s) => ({
+              method:
+                s.method === 'VIETQR'
+                  ? 'BANK'
+                  : s.method === 'DEBT'
+                  ? 'CREDIT'
+                  : (s.method as 'CASH' | 'BANK' | 'CREDIT'),
+              amount: s.amount,
+            }))
+          : undefined,
       cashTendered: printingInvoice.finalPaidAmount,
       debtAmount: printingInvoice.debtAmount || undefined,
       earnedPoints: 0,
@@ -1296,7 +1342,7 @@ export const InvoiceManagementPage: FC = () => {
       const matchMethod =
         paymentMethodFilter === 'ALL' ||
         (paymentMethodFilter === 'DEBT'
-          ? inv.paymentMethod === 'DEBT' || inv.paymentMethod === 'CREDIT'
+          ? inv.paymentMethod === 'DEBT' || inv.paymentMethod === 'CREDIT' || (inv.debtAmount || 0) > 0
           : paymentMethodFilter === 'VIETQR'
             ? inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK'
             : inv.paymentMethod === paymentMethodFilter);
@@ -1621,6 +1667,7 @@ export const InvoiceManagementPage: FC = () => {
                       { value: 'VIETQR', label: 'Chuyển khoản VietQR' },
                       { value: 'CASH', label: 'Tiền mặt' },
                       { value: 'DEBT', label: 'Đơn bán nợ' },
+                      { value: 'MIXED', label: 'Thanh toán kết hợp' },
                     ]}
                     onChange={(val) => {
                       setPaymentMethodFilter(val as any);
@@ -1925,13 +1972,18 @@ export const InvoiceManagementPage: FC = () => {
                             style={{
                               textAlign: 'right',
                               fontWeight: 700,
-                              color: isCompleted && !isDebt ? '#15803d' : isDebt ? '#d97706' : '#dc2626',
+                              color: isCompleted && !isDebt ? '#15803d' : isDebt ? '#b45309' : '#dc2626',
                               fontVariantNumeric: 'tabular-nums',
                               fontFamily: 'var(--font-mono, monospace)',
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {(isDebt ? (inv.paidDebtAmount || 0) : inv.finalPaidAmount).toLocaleString('vi-VN')} đ
+                            <div>{(isDebt ? (inv.paidDebtAmount || inv.finalPaidAmount || 0) : inv.finalPaidAmount).toLocaleString('vi-VN')} đ</div>
+                            {isDebt && (inv.debtAmount || 0) > 0 && (
+                              <div style={{ fontSize: 10.5, fontWeight: 600, color: '#b45309' }}>
+                                Nợ: {(inv.debtAmount || 0).toLocaleString('vi-VN')} đ
+                              </div>
+                            )}
                           </td>
                           <td style={{ textAlign: 'left' }}>
                             <span
@@ -1942,14 +1994,18 @@ export const InvoiceManagementPage: FC = () => {
                                 fontSize: 12.5,
                                 fontWeight: 600,
                                 color:
-                                  inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK'
-                                    ? '#0369a1'
-                                    : isDebtMethod
-                                      ? '#b45309'
-                                      : '#0f766e',
+                                  inv.paymentMethod === 'MIXED'
+                                    ? '#0f172a'
+                                    : inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK'
+                                      ? '#0369a1'
+                                      : isDebtMethod
+                                        ? '#b45309'
+                                        : '#0f766e',
                               }}
                             >
-                              {inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK' ? (
+                              {inv.paymentMethod === 'MIXED' ? (
+                                <Split size={13} color="#0d7c66" />
+                              ) : inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK' ? (
                                 <QrCode size={13} />
                               ) : isDebtMethod ? (
                                 <CreditCard size={13} />
@@ -1957,11 +2013,26 @@ export const InvoiceManagementPage: FC = () => {
                                 <Banknote size={13} />
                               )}
                               <span>
-                                {inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK'
-                                  ? 'Chuyển khoản'
-                                  : inv.paymentMethodLabel}
+                                {inv.paymentMethod === 'MIXED'
+                                  ? 'Kết hợp'
+                                  : inv.paymentMethod === 'VIETQR' || inv.paymentMethod === 'BANK'
+                                    ? 'Chuyển khoản'
+                                    : inv.paymentMethodLabel}
                               </span>
                             </span>
+                            {inv.paymentMethod === 'MIXED' && inv.paymentSplits && inv.paymentSplits.length > 0 && (
+                              <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 1 }}>
+                                {inv.paymentSplits
+                                  .map((s) =>
+                                    s.method === 'CASH'
+                                      ? 'TM'
+                                      : s.method === 'BANK' || s.method === 'VIETQR'
+                                        ? 'CK'
+                                        : 'Nợ'
+                                  )
+                                  .join(' + ')}
+                              </div>
+                            )}
                           </td>
                           <td style={{ textAlign: 'left' }}>
                             <span
@@ -2199,6 +2270,42 @@ export const InvoiceManagementPage: FC = () => {
                                         </div>
                                       ))}
                                     </div>
+                                  </div>
+                                )}
+
+                                {/* CHI TIẾT THANH TOÁN KẾT HỢP (SPLIT PAYMENT) */}
+                                {inv.paymentMethod === 'MIXED' && inv.paymentSplits && inv.paymentSplits.length > 0 && (
+                                  <div
+                                    style={{
+                                      marginBottom: 10,
+                                      padding: '8px 12px',
+                                      borderRadius: 6,
+                                      backgroundColor: '#f8fafc',
+                                      border: '1px solid #e2e8f0',
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      gap: 14,
+                                      alignItems: 'center',
+                                      fontSize: 12,
+                                      color: '#334155',
+                                    }}
+                                  >
+                                    <span style={{ fontWeight: 700, color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                      <Split size={13} color="#0d7c66" /> Phân bổ thanh toán kết hợp:
+                                    </span>
+                                    {inv.paymentSplits.map((sp, idx) => (
+                                      <span key={idx} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                                        {sp.method === 'CASH'
+                                          ? 'Tiền mặt'
+                                          : sp.method === 'BANK' || sp.method === 'VIETQR'
+                                            ? 'Chuyển khoản'
+                                            : 'Ghi nợ'}
+                                        :{' '}
+                                        <b style={{ color: sp.method === 'CREDIT' || sp.method === 'DEBT' ? '#b45309' : '#0f172a' }}>
+                                          {sp.amount.toLocaleString('vi-VN')} đ
+                                        </b>
+                                      </span>
+                                    ))}
                                   </div>
                                 )}
 

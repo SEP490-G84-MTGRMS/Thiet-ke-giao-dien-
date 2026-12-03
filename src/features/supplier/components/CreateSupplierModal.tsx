@@ -48,7 +48,6 @@ const errorStyle: CSSProperties = {
 export const CreateSupplierModal: FC<Props> = ({ isOpen, onClose, onSubmit }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
   const [email, setEmail] = useState('');
   const [taxCode, setTaxCode] = useState('');
   const [address, setAddress] = useState('');
@@ -64,7 +63,6 @@ export const CreateSupplierModal: FC<Props> = ({ isOpen, onClose, onSubmit }) =>
     if (isOpen) {
       setName('');
       setPhone('');
-      setContactPerson('');
       setEmail('');
       setTaxCode('');
       setAddress('');
@@ -132,10 +130,6 @@ export const CreateSupplierModal: FC<Props> = ({ isOpen, onClose, onSubmit }) =>
       }
     }
 
-    if (contactPerson.trim().length > 100) {
-      errors.contactPerson = 'Tên người liên hệ tối đa 100 ký tự.';
-    }
-
     if (address.trim().length > 300) {
       errors.address = 'Địa chỉ tối đa 300 ký tự.';
     }
@@ -160,7 +154,7 @@ export const CreateSupplierModal: FC<Props> = ({ isOpen, onClose, onSubmit }) =>
       await onSubmit({
         name: name.trim(),
         phone: phone.trim(),
-        contactPerson: contactPerson.trim() || name.trim(),
+        contactPerson: name.trim(),
         email: email.trim(),
         taxCode: taxCode.trim() || undefined,
         address: address.trim() || undefined,
@@ -324,26 +318,6 @@ export const CreateSupplierModal: FC<Props> = ({ isOpen, onClose, onSubmit }) =>
                   }}
                 />
                 {fieldErrors.phone && <span style={errorStyle}>{fieldErrors.phone}</span>}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, width: '100%' }}>
-              <label style={labelStyle}>Người Liên Hệ</label>
-              <div style={fieldColStyle}>
-                <input
-                  type="text"
-                  placeholder="VD: Anh Nam (Phòng Kinh Doanh)"
-                  value={contactPerson}
-                  onChange={(e) => {
-                    setContactPerson(e.target.value);
-                    if (fieldErrors.contactPerson) setFieldErrors((prev) => ({ ...prev, contactPerson: '' }));
-                  }}
-                  className="form-input"
-                  style={inputStyle}
-                />
-                {fieldErrors.contactPerson && (
-                  <span style={errorStyle}>{fieldErrors.contactPerson}</span>
-                )}
               </div>
             </div>
 

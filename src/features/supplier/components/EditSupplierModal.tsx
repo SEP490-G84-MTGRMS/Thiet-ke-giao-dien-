@@ -49,7 +49,6 @@ const errorStyle: CSSProperties = {
 export const EditSupplierModal: FC<Props> = ({ isOpen, supplier, onClose, onSubmit }) => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
   const [email, setEmail] = useState('');
   const [taxCode, setTaxCode] = useState('');
   const [status, setStatus] = useState<SupplierStatus>('Active');
@@ -67,7 +66,6 @@ export const EditSupplierModal: FC<Props> = ({ isOpen, supplier, onClose, onSubm
     if (isOpen && supplier) {
       setName(supplier.name || '');
       setPhone(supplier.phone || '');
-      setContactPerson(supplier.contactPerson || '');
       setEmail(supplier.email || '');
       setTaxCode(supplier.taxCode || '');
       setStatus(supplier.status || 'Active');
@@ -124,10 +122,6 @@ export const EditSupplierModal: FC<Props> = ({ isOpen, supplier, onClose, onSubm
       }
     }
 
-    if (contactPerson.trim().length > 100) {
-      errors.contactPerson = 'Tên người liên hệ tối đa 100 ký tự.';
-    }
-
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
       errors.email = 'Vui lòng nhập địa chỉ email.';
@@ -172,7 +166,7 @@ export const EditSupplierModal: FC<Props> = ({ isOpen, supplier, onClose, onSubm
       await onSubmit({
         id: supplier.id,
         name: name.trim(),
-        contactPerson: contactPerson.trim() || undefined,
+        contactPerson: supplier.contactPerson || name.trim(),
         phone: phone.trim(),
         email: email.trim(),
         status,
@@ -371,28 +365,6 @@ export const EditSupplierModal: FC<Props> = ({ isOpen, supplier, onClose, onSubm
                     }}
                   />
                   {fieldErrors.phone && <span style={errorStyle}>{fieldErrors.phone}</span>}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, width: '100%' }}>
-                <label style={labelStyle}>Người Liên Hệ</label>
-                <div style={fieldColStyle}>
-                  <input
-                    type="text"
-                    data-testid="input-supplier-contact"
-                    placeholder="VD: Anh Nam (Phòng Kinh Doanh)"
-                    value={contactPerson}
-                    onChange={(e) => {
-                      setContactPerson(e.target.value);
-                      setIsDirty(true);
-                      if (fieldErrors.contactPerson) setFieldErrors((prev) => ({ ...prev, contactPerson: '' }));
-                    }}
-                    className="form-input"
-                    style={inputStyle}
-                  />
-                  {fieldErrors.contactPerson && (
-                    <span style={errorStyle}>{fieldErrors.contactPerson}</span>
-                  )}
                 </div>
               </div>
 

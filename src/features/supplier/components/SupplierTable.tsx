@@ -24,7 +24,6 @@ type SortField =
   | 'code'
   | 'name'
   | 'taxCode'
-  | 'contactPerson'
   | 'phone'
   | 'address'
   | 'status';
@@ -77,10 +76,6 @@ export const SupplierTable: FC<Props> = ({
         case 'taxCode':
           valA = (a.taxCode || '').toLowerCase();
           valB = (b.taxCode || '').toLowerCase();
-          break;
-        case 'contactPerson':
-          valA = (a.contactPerson || '').toLowerCase();
-          valB = (b.contactPerson || '').toLowerCase();
           break;
         case 'phone':
           valA = a.phone || '';
@@ -138,13 +133,12 @@ export const SupplierTable: FC<Props> = ({
 
   const tableColGroup = (
     <colgroup>
-      <col style={{ width: '9%' }} />
-      <col style={{ width: '17%' }} />
-      <col style={{ width: '11%' }} />
-      <col style={{ width: '13%' }} />
-      <col style={{ width: '11%' }} />
-      <col style={{ width: '18%' }} />
-      <col style={{ width: '9%' }} />
+      <col style={{ width: '10%' }} />
+      <col style={{ width: '21%' }} />
+      <col style={{ width: '12%' }} />
+      <col style={{ width: '12%' }} />
+      <col style={{ width: '23%' }} />
+      <col style={{ width: '10%' }} />
       <col style={{ width: '12%' }} />
     </colgroup>
   );
@@ -212,17 +206,6 @@ export const SupplierTable: FC<Props> = ({
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                   <span>MST</span>
                   {sortIcon('taxCode')}
-                </div>
-              </th>
-
-              <th
-                onClick={() => handleSort('contactPerson')}
-                style={{ ...thBaseStyle, cursor: 'pointer' }}
-                title="Sắp xếp theo người liên hệ"
-              >
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <span>Người LH</span>
-                  {sortIcon('contactPerson')}
                 </div>
               </th>
 
@@ -297,7 +280,7 @@ export const SupplierTable: FC<Props> = ({
             ) : (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={7}
                   style={{
                     textAlign: 'center',
                     padding: '48px 16px',

@@ -2,27 +2,24 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import type { FC, FormEvent, CSSProperties } from 'react';
 import {
   X,
-  Banknote,
-  Building2,
   AlertTriangle,
-  CheckCircle2,
-  Copy,
-  Check,
-  QrCode,
-  Mail,
+  Calendar,
+  Clock,
+  Info,
+  Inbox,
   Loader2,
 } from 'lucide-react';
 import type {
   SupplierSummary,
+  APLedgerEntry,
   RecordAPTransactionCommand,
   APPaymentMethod,
   APPaymentSourceType,
 } from '../../types/supplier.types';
 import { MoneyInput } from '../../../../components/common/MoneyInput';
-import { formatMoney, numberToWordsVietnamese } from '../../../finance/utils/formatters';
+import { formatMoney } from '../../../finance/utils/formatters';
 import { cashbookService } from '../../../cashbook/services/cashbookService';
 import type { CashAccount } from '../../../cashbook/types/cashbook.types';
-import { getVietQrUrl, VIETNAM_BANKS } from '../../lib/vietQrHelper';
 
 interface Props {
   isOpen: boolean;
@@ -30,8 +27,19 @@ interface Props {
   currentDebt: number;
   actorName: string;
   isSubmitting: boolean;
+  /** Sổ công nợ hiện tại để tự động tính danh sách phiếu nhập/dịch vụ còn nợ cho bảng phân bổ */
+  ledgers?: APLedgerEntry[];
   onClose: () => void;
-  onConfirm: (command: RecordAPTransactionCommand) => Promise<void>;
+  onConfirm: (command: RecordAPTransactionCommand, options?: { print?: boolean }) => Promise<void>;
+}
+
+interface AllocatableBill {
+  id: string;
+  docNo: string;
+  transactionDate: string;
+  totalAmount: number;
+  previouslyPaid: number;
+  remainingDue: number;
 }
 
 function generateIdempotencyKey(): string {
@@ -47,23 +55,75 @@ function resolvePaymentSourceType(account: CashAccount): APPaymentSourceType {
   return 1;
 }
 
+function toLocalDateTimeInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatDateTimeVi(value?: string): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatNumber(val: number): string {
+  return new Intl.NumberFormat('vi-VN').format(Math.round(val));
+}
+
+function buildOpenBills(ledgers: APLedgerEntry[], currentDebt: number): AllocatableBill[] {
+  if (!ledgers.length || currentDebt <= 0) return [];
+  const bills = ledgers
+    .filter((e) => e.direction === 1 && (e.docType === 'PurchaseInvoice' || e.docType === 'ServiceInvoice'))
+    .sort((a, b) => (a.transactionDate > b.transactionDate ? 1 : -1));
+
+  if (!bills.length) return [];
+
+  const totalCredits = ledgers
+    .filter((e) => e.direction === -1)
+    .reduce((sum, e) => sum + Math.max(0, Number(e.amount) || 0), 0);
+
+  let remainingCredit = totalCredits;
+  const result: AllocatableBill[] = [];
+
+  for (const bill of bills) {
+    const total = Math.max(0, Number(bill.amount) || 0);
+    const paid = Math.min(total, remainingCredit);
+    remainingCredit = Math.max(0, remainingCredit - paid);
+    const due = Math.max(0, total - paid);
+    if (due > 0) {
+      result.push({
+        id: bill.id,
+        docNo: bill.docNo,
+        transactionDate: bill.transactionDate,
+        totalAmount: total,
+        previouslyPaid: paid,
+        remainingDue: due,
+      });
+    }
+  }
+
+  return result;
+}
+
 const fieldLabelStyle: CSSProperties = {
   display: 'block',
   fontSize: 12.5,
-  fontWeight: 700,
+  fontWeight: 600,
   color: '#334155',
   marginBottom: 6,
 };
 
 const inputStyle: CSSProperties = {
   width: '100%',
-  height: 40,
+  height: 38,
   padding: '0 12px',
   fontSize: 13,
   color: '#0f172a',
   background: '#ffffff',
   border: '1px solid #cbd5e1',
-  borderRadius: 10,
+  borderRadius: 7,
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -74,46 +134,48 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
   currentDebt,
   actorName,
   isSubmitting,
+  ledgers = [],
   onClose,
   onConfirm,
 }) => {
+  const [transactionTime, setTransactionTime] = useState<string>(() => toLocalDateTimeInputValue(new Date()));
+  const [payerName, setPayerName] = useState<string>(actorName || 'Chủ cửa hàng');
+  const [paymentMethod, setPaymentMethod] = useState<APPaymentMethod>('CASH');
   const [amount, setAmount] = useState<number>(0);
-  const [paymentMethod, setPaymentMethod] = useState<APPaymentMethod>('BANK_TRANSFER');
-  const [referenceNo, setReferenceNo] = useState<string>('');
   const [description, setDescription] = useState<string>('');
+  const [allocateToBills, setAllocateToBills] = useState<boolean>(true);
+  const [billAllocations, setBillAllocations] = useState<Record<string, number>>({});
   const [errorMsg, setErrorMsg] = useState<string>('');
-  const [copiedAccount, setCopiedAccount] = useState<boolean>(false);
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [qrLoaded, setQrLoaded] = useState(false);
-  const [customBankCode, setCustomBankCode] = useState('MB');
-  const [customBankAccount, setCustomBankAccount] = useState('');
 
-  // Giữ idempotencyKey ổn định cho cùng 1 lần nhập liệu để chống double-submit / retry trùng
   const idempotencyKeyRef = useRef<string>(generateIdempotencyKey());
+  const openBills = useMemo(() => buildOpenBills(ledgers, currentDebt), [ledgers, currentDebt]);
 
-  const supplierBankAccount =
-    supplier.bankAccount ||
-    (supplier as SupplierSummary & { bankAccountNumber?: string }).bankAccountNumber ||
-    '';
-  const supplierAccountHolder =
-    supplier.accountHolder ||
-    (supplier as SupplierSummary & { bankAccountHolder?: string }).bankAccountHolder ||
-    '';
+  const computeFifoAllocations = (totalPay: number, bills: AllocatableBill[]): Record<string, number> => {
+    let left = Math.max(0, totalPay);
+    const next: Record<string, number> = {};
+    for (const bill of bills) {
+      const alloc = Math.min(bill.remainingDue, left);
+      next[bill.id] = alloc;
+      left = Math.max(0, left - alloc);
+    }
+    return next;
+  };
 
   useEffect(() => {
     if (!isOpen) return;
-    setAmount(currentDebt > 0 ? Math.round(currentDebt) : 0);
-    setPaymentMethod(supplierBankAccount ? 'BANK_TRANSFER' : 'CASH');
-    setReferenceNo('');
-    setDescription(`Thanh toán công nợ ${supplier.name}`);
+    const defaultAmount = currentDebt > 0 ? Math.round(currentDebt) : 0;
+    setTransactionTime(toLocalDateTimeInputValue(new Date()));
+    setPayerName(actorName || 'Chủ cửa hàng');
+    setPaymentMethod('BANK_TRANSFER');
+    setAmount(defaultAmount);
+    setDescription('');
+    setAllocateToBills(true);
+    setBillAllocations(computeFifoAllocations(defaultAmount, buildOpenBills(ledgers, currentDebt)));
     setErrorMsg('');
-    setCopiedAccount(false);
     setSelectedAccountId('');
-    setQrLoaded(false);
-    setCustomBankCode('MB');
-    setCustomBankAccount('');
     idempotencyKeyRef.current = generateIdempotencyKey();
 
     let mounted = true;
@@ -136,7 +198,7 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
     return () => {
       mounted = false;
     };
-  }, [isOpen, supplier.id, supplier.name, supplierBankAccount, currentDebt]);
+  }, [isOpen, supplier.id, currentDebt, actorName, ledgers]);
 
   const matchingAccounts = useMemo(
     () =>
@@ -160,34 +222,6 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
     }
   }, [isOpen, isLoadingAccounts, matchingAccounts, selectedAccountId, amount]);
 
-  const effectiveBankName = supplierBankAccount ? supplier.bankName : customBankCode;
-  const effectiveBankAccount = supplierBankAccount || customBankAccount.trim();
-
-  const vietQrUrl = useMemo(() => {
-    if (paymentMethod !== 'BANK_TRANSFER' || !effectiveBankAccount) return '';
-    return getVietQrUrl({
-      bankName: effectiveBankName,
-      accountNo: effectiveBankAccount,
-      accountHolder: supplierAccountHolder || supplier.name,
-      amount: amount > 0 ? amount : undefined,
-      description: description.trim() || `TT cong no ${supplier.code}`,
-      template: 'compact2',
-    });
-  }, [
-    paymentMethod,
-    effectiveBankName,
-    effectiveBankAccount,
-    supplier.code,
-    supplier.name,
-    supplierAccountHolder,
-    amount,
-    description,
-  ]);
-
-  useEffect(() => {
-    setQrLoaded(false);
-  }, [vietQrUrl]);
-
   if (!isOpen) return null;
 
   const isOverpaying = amount > currentDebt;
@@ -199,22 +233,25 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
     !!selectedAccount &&
     amount > 0 &&
     selectedAccount.currentBalance < amount;
-  const showQrPanel = paymentMethod === 'BANK_TRANSFER';
 
-  const handleQuickAmount = (ratio: number) => {
-    setAmount(Math.round(currentDebt * ratio));
+  const handleAmountChange = (val: number) => {
+    setAmount(val);
+    setErrorMsg('');
+    if (allocateToBills) {
+      setBillAllocations(computeFifoAllocations(val, openBills));
+    }
+  };
+
+  const handleBillAllocationChange = (billId: string, maxDue: number, rawVal: number) => {
+    const clamped = Math.max(0, Math.min(maxDue, Math.round(rawVal || 0)));
+    const next = { ...billAllocations, [billId]: clamped };
+    setBillAllocations(next);
+    const totalAllocated = openBills.reduce((sum, b) => sum + (next[b.id] ?? 0), 0);
+    setAmount(totalAllocated);
     setErrorMsg('');
   };
 
-  const handleCopyAccount = () => {
-    if (!effectiveBankAccount) return;
-    navigator.clipboard?.writeText(effectiveBankAccount).catch(() => {});
-    setCopiedAccount(true);
-    setTimeout(() => setCopiedAccount(false), 1800);
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submitPayment = async (shouldPrint: boolean) => {
     if (isSubmitting) return;
 
     if (currentDebt <= 0) {
@@ -229,12 +266,8 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
       setErrorMsg(`Số tiền không được vượt quá dư nợ hiện tại (${formatMoney(currentDebt)}).`);
       return;
     }
-    if (referenceNo.trim().length > 100) {
-      setErrorMsg('Mã tham chiếu tối đa 100 ký tự.');
-      return;
-    }
     if (description.trim().length > 500) {
-      setErrorMsg('Nội dung tối đa 500 ký tự.');
+      setErrorMsg('Ghi chú tối đa 500 ký tự.');
       return;
     }
     if (!selectedAccount) {
@@ -253,24 +286,37 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
     }
 
     setErrorMsg('');
+    const parsedDate = transactionTime ? new Date(transactionTime) : new Date();
+    const isoDate = Number.isNaN(parsedDate.getTime())
+      ? new Date().toISOString()
+      : parsedDate.toISOString();
+
     try {
-      await onConfirm({
-        supplierId: supplier.id,
-        docType: 'PaymentVoucher',
-        docNo: '',
-        amount,
-        direction: -1,
-        paymentMethod,
-        referenceNo: referenceNo.trim() || undefined,
-        description: description.trim() || `Thanh toán công nợ ${supplier.name}`,
-        createdByName: actorName || 'Chủ cửa hàng',
-        idempotencyKey: idempotencyKeyRef.current,
-        paymentSourceAccountId: selectedAccount.id,
-        paymentSourceType: resolvePaymentSourceType(selectedAccount),
-      });
+      await onConfirm(
+        {
+          supplierId: supplier.id,
+          transactionDate: isoDate,
+          docType: 'PaymentVoucher',
+          docNo: '',
+          amount,
+          direction: -1,
+          paymentMethod,
+          description: description.trim() || `Thanh toán công nợ ${supplier.name}`,
+          createdByName: payerName || actorName || 'Chủ cửa hàng',
+          idempotencyKey: idempotencyKeyRef.current,
+          paymentSourceAccountId: selectedAccount.id,
+          paymentSourceType: resolvePaymentSourceType(selectedAccount),
+        },
+        { print: shouldPrint }
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Không thể ghi nhận thanh toán.');
     }
+  };
+
+  const handleFormSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitPayment(false);
   };
 
   const isSubmitDisabled =
@@ -282,6 +328,10 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
     !selectedAccount ||
     isInsufficientBalance;
 
+  const payerOptions = Array.from(
+    new Set([actorName || 'Chủ cửa hàng', 'Chủ cửa hàng', 'Kế toán cửa hàng'].filter(Boolean))
+  );
+
   return (
     <div
       role="dialog"
@@ -292,7 +342,7 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 9990,
-        backgroundColor: 'rgba(15, 23, 42, 0.55)',
+        backgroundColor: 'rgba(15, 23, 42, 0.5)',
         backdropFilter: 'blur(2px)',
         display: 'flex',
         alignItems: 'center',
@@ -303,73 +353,68 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
       <div
         style={{
           background: '#ffffff',
-          borderRadius: 8,
+          borderRadius: 10,
           width: '100%',
-          maxWidth: showQrPanel ? 820 : 520,
+          maxWidth: 900,
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 24px 56px rgba(15, 23, 42, 0.28)',
+          boxShadow: '0 24px 56px rgba(15, 23, 42, 0.25)',
           border: '1px solid #e2e8f0',
           overflow: 'hidden',
-          transition: 'max-width 0.18s ease',
         }}
       >
-        {/* Header tối giản */}
+        {/* Header theo layout tham chiếu */}
         <div
           style={{
-            padding: '16px 22px',
-            borderBottom: '1px solid #e2e8f0',
-            background: '#f0fdf4',
+            padding: '16px 24px 12px',
+            background: '#ffffff',
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: 12,
             flexShrink: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            <div
+          <div style={{ minWidth: 0 }}>
+            <h3
+              id="ap-payment-modal-title"
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 11,
-                background: '#059669',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
+                margin: 0,
+                fontSize: 18,
+                fontWeight: 700,
+                color: '#0f172a',
+                lineHeight: 1.3,
               }}
             >
-              <Banknote size={20} />
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <h3
-                id="ap-payment-modal-title"
+              Thanh toán
+            </h3>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 4,
+                fontSize: 13,
+                color: '#64748b',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>{supplier.name}</span>
+              <span style={{ color: '#cbd5e1' }}>·</span>
+              <span
                 style={{
-                  margin: 0,
-                  fontSize: 16,
-                  fontWeight: 800,
-                  color: '#064e3b',
-                  lineHeight: 1.25,
-                }}
-              >
-                Thanh toán công nợ
-              </h3>
-              <div
-                style={{
+                  background: '#f1f5f9',
+                  color: '#334155',
+                  padding: '2px 8px',
+                  borderRadius: 5,
                   fontSize: 12.5,
-                  color: '#047857',
-                  marginTop: 2,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
+                  fontWeight: 500,
+                  fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                {supplier.name}{' '}
-                <span style={{ fontFamily: 'monospace', opacity: 0.85 }}>· {supplier.code}</span>
-              </div>
+                Nợ hiện tại: <strong style={{ color: '#0f172a' }}>{formatNumber(currentDebt)}</strong>
+              </span>
             </div>
           </div>
 
@@ -379,12 +424,12 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
             disabled={isSubmitting}
             aria-label="Đóng"
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 9,
+              width: 30,
+              height: 30,
+              borderRadius: 6,
               border: 'none',
-              background: 'rgba(6, 78, 59, 0.08)',
-              color: '#065f46',
+              background: 'transparent',
+              color: '#64748b',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -396,9 +441,8 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
           </button>
         </div>
 
-        {/* Form */}
         <form
-          onSubmit={handleSubmit}
+          onSubmit={handleFormSubmit}
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -412,16 +456,18 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
               flex: 1,
               minHeight: 0,
               overflowY: 'auto',
-              padding: '20px 22px',
+              padding: '8px 24px 20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
             }}
           >
             {errorMsg && (
               <div
                 role="alert"
                 style={{
-                  marginBottom: 14,
                   padding: '10px 12px',
-                  borderRadius: 10,
+                  borderRadius: 7,
                   background: '#fef2f2',
                   border: '1px solid #fecaca',
                   color: '#b91c1c',
@@ -437,630 +483,416 @@ export const SupplierPayablePaymentModal: FC<Props> = ({
               </div>
             )}
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: showQrPanel ? 'minmax(0, 1fr) 268px' : 'minmax(0, 1fr)',
-                gap: 20,
-                alignItems: 'start',
-              }}
-            >
-              {/* Cột trái: Form nhập liệu gọn */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Thanh tóm tắt dư nợ */}
+            {/* 2-column grid form giống ảnh tham chiếu 2, giữ Nguồn chi */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 20px' }}>
+              {/* Thời gian */}
+              <div>
+                <label htmlFor="ap-payment-time" style={fieldLabelStyle}>
+                  Thời gian
+                </label>
                 <div
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 12,
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                  }}
+                  className="sup-pay-datetime-wrap"
+                  title="Chọn ngày giờ thanh toán"
                 >
-                  <div>
-                    <div style={{ fontSize: 11.5, fontWeight: 600, color: '#64748b' }}>
-                      Dư nợ hiện tại
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 18,
-                        fontWeight: 800,
-                        color: '#0f172a',
-                        marginTop: 2,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {formatMoney(currentDebt)}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 600, color: '#64748b' }}>
-                      Sau thanh toán
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 800,
-                        marginTop: 2,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: remainingAfter === 0 && !isOverpaying ? '#059669' : '#334155',
-                      }}
-                    >
-                      {formatMoney(remainingAfter)}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Số tiền + Quick chips gọn cùng hàng */}
-                <div data-testid="ap-payment-amount-wrap">
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      marginBottom: 6,
+                  <span className="sup-pay-datetime-text">
+                    {formatDateTimeVi(transactionTime)}
+                  </span>
+                  <span className="sup-pay-datetime-icons">
+                    <Calendar size={14} />
+                    <Clock size={14} />
+                  </span>
+                  <input
+                    id="ap-payment-time"
+                    type="datetime-local"
+                    value={transactionTime}
+                    onChange={(e) => setTransactionTime(e.target.value)}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {}
                     }}
-                  >
-                    <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>
-                      Số tiền thanh toán <span style={{ color: '#ef4444' }}>*</span>
-                    </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickAmount(0.5)}
-                        style={{
-                          padding: '3px 9px',
-                          borderRadius: 7,
-                          border: '1px solid #cbd5e1',
-                          background: '#ffffff',
-                          color: '#334155',
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        50%
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickAmount(1)}
-                        style={{
-                          padding: '3px 9px',
-                          borderRadius: 7,
-                          border: '1px solid #a7f3d0',
-                          background: '#ecfdf5',
-                          color: '#047857',
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Trả hết
-                      </button>
-                    </div>
-                  </div>
-
-                  <MoneyInput
-                    value={amount}
-                    showWords={false}
-                    onChange={(val) => {
-                      setAmount(val);
-                      setErrorMsg('');
-                    }}
-                    placeholder="0"
+                    className="sup-date-native-overlay"
                   />
-
-                  {amount > 0 && !isOverpaying && (
-                    <div
-                      style={{
-                        marginTop: 5,
-                        fontSize: 11.5,
-                        color: '#64748b',
-                        fontStyle: 'italic',
-                      }}
-                    >
-                      {numberToWordsVietnamese(amount)}
-                    </div>
-                  )}
-
-                  {isOverpaying && (
-                    <div
-                      role="alert"
-                      style={{
-                        marginTop: 6,
-                        padding: '7px 10px',
-                        borderRadius: 8,
-                        background: '#fef2f2',
-                        border: '1px solid #fecaca',
-                        color: '#dc2626',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <AlertTriangle size={13} style={{ flexShrink: 0 }} />
-                      <span>Không được vượt quá dư nợ hiện tại ({formatMoney(currentDebt)}).</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Phương thức thanh toán */}
-                <div>
-                  <label style={fieldLabelStyle}>Phương thức</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <button
-                      type="button"
-                      data-testid="btn-ap-method-bank"
-                      onClick={() => setPaymentMethod('BANK_TRANSFER')}
-                      style={{
-                        height: 42,
-                        padding: '0 12px',
-                        borderRadius: 10,
-                        border:
-                          paymentMethod === 'BANK_TRANSFER'
-                            ? '1.5px solid #059669'
-                            : '1px solid #cbd5e1',
-                        background: paymentMethod === 'BANK_TRANSFER' ? '#ecfdf5' : '#ffffff',
-                        color: paymentMethod === 'BANK_TRANSFER' ? '#065f46' : '#475569',
-                        fontSize: 13,
-                        fontWeight: paymentMethod === 'BANK_TRANSFER' ? 700 : 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Building2 size={16} />
-                      <span>Chuyển khoản</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="btn-ap-method-cash"
-                      onClick={() => setPaymentMethod('CASH')}
-                      style={{
-                        height: 42,
-                        padding: '0 12px',
-                        borderRadius: 10,
-                        border:
-                          paymentMethod === 'CASH' ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                        background: paymentMethod === 'CASH' ? '#ecfdf5' : '#ffffff',
-                        color: paymentMethod === 'CASH' ? '#065f46' : '#475569',
-                        fontSize: 13,
-                        fontWeight: paymentMethod === 'CASH' ? 700 : 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Banknote size={16} />
-                      <span>Tiền mặt</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Nguồn chi */}
-                <div data-testid="ap-payment-source-wrap">
-                  <label htmlFor="ap-payment-source" style={fieldLabelStyle}>
-                    Nguồn chi <span style={{ color: '#ef4444' }}>*</span>
-                  </label>
-                  <select
-                    id="ap-payment-source"
-                    data-testid="select-ap-payment-source"
-                    value={selectedAccountId}
-                    onChange={(e) => {
-                      setSelectedAccountId(e.target.value);
-                      setErrorMsg('');
-                    }}
-                    disabled={isLoadingAccounts || matchingAccounts.length === 0}
-                    style={{
-                      ...inputStyle,
-                      fontWeight: 600,
-                      cursor: isLoadingAccounts ? 'wait' : 'pointer',
-                    }}
-                  >
-                    {isLoadingAccounts && <option value="">Đang tải quỹ...</option>}
-                    {!isLoadingAccounts && matchingAccounts.length === 0 && (
-                      <option value="">
-                        {paymentMethod === 'BANK_TRANSFER'
-                          ? 'Chưa có tài khoản ngân hàng'
-                          : 'Chưa có quỹ tiền mặt'}
-                      </option>
-                    )}
-                    {!isLoadingAccounts &&
-                      matchingAccounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.accountName}
-                          {a.bankName ? ` · ${a.bankName}` : ''} — {formatMoney(a.currentBalance)}
-                        </option>
-                      ))}
-                  </select>
-                  {isInsufficientBalance && selectedAccount && (
-                    <div
-                      role="alert"
-                      style={{
-                        marginTop: 6,
-                        padding: '7px 10px',
-                        borderRadius: 8,
-                        background: '#fffbeb',
-                        border: '1px solid #fde68a',
-                        color: '#b45309',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <AlertTriangle size={13} style={{ flexShrink: 0 }} />
-                      <span>
-                        Số dư không đủ (thiếu {formatMoney(amount - selectedAccount.currentBalance)})
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Mã giao dịch & Ghi chú */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <label htmlFor="ap-payment-ref" style={fieldLabelStyle}>
-                      Mã giao dịch
-                    </label>
-                    <input
-                      id="ap-payment-ref"
-                      data-testid="input-ap-payment-ref"
-                      type="text"
-                      maxLength={100}
-                      value={referenceNo}
-                      onChange={(e) => setReferenceNo(e.target.value)}
-                      placeholder={paymentMethod === 'BANK_TRANSFER' ? 'VD: FT...' : 'VD: PC-001'}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="ap-payment-desc" style={fieldLabelStyle}>
-                      Ghi chú
-                    </label>
-                    <input
-                      id="ap-payment-desc"
-                      data-testid="input-ap-payment-desc"
-                      type="text"
-                      maxLength={500}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Nội dung thanh toán..."
-                      style={inputStyle}
-                    />
-                  </div>
                 </div>
               </div>
 
-              {/* Cột phải: Thẻ mã VietQR khi chọn Chuyển khoản */}
-              {showQrPanel && (
-                <div
-                  data-testid="ap-payment-vietqr-panel"
+              {/* Người chi */}
+              <div>
+                <label htmlFor="ap-payment-payer" style={fieldLabelStyle}>
+                  Người chi
+                </label>
+                <select
+                  id="ap-payment-payer"
+                  value={payerName}
+                  onChange={(e) => setPayerName(e.target.value)}
+                  style={inputStyle}
+                >
+                  {payerOptions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Phương thức thanh toán */}
+              <div>
+                <label htmlFor="ap-payment-method" style={fieldLabelStyle}>
+                  Phương thức thanh toán
+                </label>
+                <select
+                  id="ap-payment-method"
+                  data-testid="select-ap-payment-method"
+                  value={paymentMethod}
+                  onChange={(e) => {
+                    setPaymentMethod(e.target.value as APPaymentMethod);
+                    setErrorMsg('');
+                  }}
+                  style={inputStyle}
+                >
+                  <option value="BANK_TRANSFER">Chuyển khoản</option>
+                  <option value="CASH">Tiền mặt</option>
+                </select>
+              </div>
+
+              {/* Nguồn chi */}
+              <div data-testid="ap-payment-source-wrap">
+                <label htmlFor="ap-payment-source" style={fieldLabelStyle}>
+                  Nguồn chi <span style={{ color: '#ef4444' }}>*</span>
+                </label>
+                <select
+                  id="ap-payment-source"
+                  data-testid="select-ap-payment-source"
+                  value={selectedAccountId}
+                  onChange={(e) => {
+                    setSelectedAccountId(e.target.value);
+                    setErrorMsg('');
+                  }}
+                  disabled={isLoadingAccounts || matchingAccounts.length === 0}
                   style={{
-                    borderRadius: 14,
-                    border: '1px solid #a7f3d0',
-                    background: '#f0fdf4',
-                    padding: 14,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
+                    ...inputStyle,
+                    cursor: isLoadingAccounts ? 'wait' : 'pointer',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                   }}
                 >
+                  {isLoadingAccounts && <option value="">Đang tải quỹ...</option>}
+                  {!isLoadingAccounts && matchingAccounts.length === 0 && (
+                    <option value="">
+                      {paymentMethod === 'BANK_TRANSFER'
+                        ? 'Chưa có tài khoản ngân hàng'
+                        : 'Chưa có quỹ tiền mặt'}
+                    </option>
+                  )}
+                  {!isLoadingAccounts &&
+                    matchingAccounts.map((a) => {
+                      const showBankSuffix =
+                        a.bankName &&
+                        !a.accountName.toLowerCase().includes(a.bankName.toLowerCase());
+                      return (
+                        <option key={a.id} value={a.id}>
+                          {a.accountName}
+                          {showBankSuffix ? ` · ${a.bankName}` : ''} — {formatMoney(a.currentBalance)}
+                        </option>
+                      );
+                    })}
+                </select>
+                {isInsufficientBalance && selectedAccount && (
                   <div
+                    role="alert"
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
+                      marginTop: 5,
                       fontSize: 11.5,
-                      fontWeight: 800,
-                      color: '#047857',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.03em',
-                      marginBottom: 10,
+                      fontWeight: 600,
+                      color: '#b45309',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
                     }}
                   >
-                    <QrCode size={14} />
-                    <span>Quét VietQR thanh toán</span>
+                    <AlertTriangle size={12} style={{ flexShrink: 0 }} />
+                    <span>
+                      Số dư không đủ (thiếu {formatMoney(amount - selectedAccount.currentBalance)})
+                    </span>
                   </div>
+                )}
+              </div>
 
-                  {!supplierBankAccount && (
-                    <div
+              {/* Số tiền */}
+              <div data-testid="ap-payment-amount-wrap">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 6,
+                  }}
+                >
+                  <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>
+                    Số tiền
+                  </label>
+                  {currentDebt > 0 && amount !== Math.round(currentDebt) && (
+                    <button
+                      type="button"
+                      onClick={() => handleAmountChange(Math.round(currentDebt))}
                       style={{
-                        width: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
-                        marginBottom: 10,
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#0d7c66',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        padding: 0,
                       }}
                     >
-                      <select
-                        value={customBankCode}
-                        onChange={(e) => setCustomBankCode(e.target.value)}
-                        style={{
-                          width: '100%',
-                          height: 34,
-                          padding: '0 8px',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          borderRadius: 8,
-                          border: '1px solid #cbd5e1',
-                          background: '#ffffff',
-                          color: '#0f172a',
-                          outline: 'none',
-                        }}
-                      >
-                        {VIETNAM_BANKS.map((b) => (
-                          <option key={b.code} value={b.code}>
-                            {b.shortName} ({b.code})
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="text"
-                        value={customBankAccount}
-                        onChange={(e) => setCustomBankAccount(e.target.value)}
-                        placeholder="Nhập STK nhận của NCC..."
-                        style={{
-                          width: '100%',
-                          height: 34,
-                          padding: '0 10px',
-                          fontSize: 12.5,
-                          fontFamily: 'monospace',
-                          borderRadius: 8,
-                          border: '1px solid #cbd5e1',
-                          background: '#ffffff',
-                          color: '#0f172a',
-                          outline: 'none',
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  {vietQrUrl ? (
-                    <>
-                      <div
-                        style={{
-                          width: '100%',
-                          background: '#ffffff',
-                          borderRadius: 12,
-                          border: '1px solid #e2e8f0',
-                          padding: 8,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          minHeight: 220,
-                          position: 'relative',
-                          boxSizing: 'border-box',
-                        }}
-                      >
-                        {!qrLoaded && (
-                          <div
-                            style={{
-                              position: 'absolute',
-                              inset: 0,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 6,
-                              color: '#64748b',
-                              fontSize: 12,
-                            }}
-                          >
-                            <Loader2 size={18} className="animate-spin" color="#059669" />
-                            <span>Đang tạo QR...</span>
-                          </div>
-                        )}
-                        <img
-                          src={vietQrUrl}
-                          alt={`VietQR ${supplier.name}`}
-                          onLoad={() => setQrLoaded(true)}
-                          style={{
-                            width: '100%',
-                            maxWidth: 220,
-                            borderRadius: 8,
-                            opacity: qrLoaded ? 1 : 0,
-                            transition: 'opacity 0.2s ease',
-                          }}
-                        />
-                      </div>
-
-                      <div
-                        style={{
-                          width: '100%',
-                          marginTop: 10,
-                          background: '#ffffff',
-                          borderRadius: 10,
-                          border: '1px solid #e2e8f0',
-                          padding: '8px 10px',
-                          textAlign: 'left',
-                          boxSizing: 'border-box',
-                        }}
-                      >
-                        <div style={{ fontSize: 11, color: '#64748b' }}>
-                          {supplierBankAccount
-                            ? supplier.bankName || 'Ngân hàng'
-                            : VIETNAM_BANKS.find((b) => b.code === customBankCode)?.shortName ||
-                              customBankCode}
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 6,
-                            marginTop: 2,
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontFamily: 'monospace',
-                              fontSize: 13,
-                              fontWeight: 800,
-                              color: '#0f172a',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {effectiveBankAccount}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleCopyAccount}
-                            style={{
-                              padding: '3px 7px',
-                              borderRadius: 6,
-                              border: '1px solid #cbd5e1',
-                              background: '#f8fafc',
-                              color: '#334155',
-                              fontSize: 11,
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 4,
-                              cursor: 'pointer',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {copiedAccount ? (
-                              <Check size={11} color="#059669" />
-                            ) : (
-                              <Copy size={11} />
-                            )}
-                            <span>{copiedAccount ? 'Đã chép' : 'Chép'}</span>
-                          </button>
-                        </div>
-                        <div
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: '#475569',
-                            textTransform: 'uppercase',
-                            marginTop: 3,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {supplierAccountHolder || supplier.name}
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div
-                      style={{
-                        width: '100%',
-                        background: '#ffffff',
-                        borderRadius: 12,
-                        border: '1px dashed #cbd5e1',
-                        padding: '34px 14px',
-                        fontSize: 12,
-                        color: '#64748b',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 8,
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      <QrCode size={32} color="#cbd5e1" />
-                      <span>
-                        {supplierBankAccount
-                          ? `Không nhận diện được ngân hàng "${supplier.bankName || '—'}"`
-                          : 'Nhập STK nhận phía trên để tạo mã VietQR'}
-                      </span>
-                    </div>
+                      Trả hết ({formatNumber(currentDebt)})
+                    </button>
                   )}
                 </div>
-              )}
+
+                <MoneyInput
+                  value={amount}
+                  showWords={false}
+                  onChange={handleAmountChange}
+                  placeholder="0"
+                />
+
+                {isOverpaying && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: 5,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: '#dc2626',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <AlertTriangle size={12} style={{ flexShrink: 0 }} />
+                    <span>Không được vượt quá dư nợ hiện tại ({formatMoney(currentDebt)}).</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Nợ còn */}
+              <div>
+                <label style={fieldLabelStyle}>Nợ còn</label>
+                <div
+                  data-testid="ap-payment-remaining"
+                  style={{
+                    ...inputStyle,
+                    background: '#f1f5f9',
+                    borderColor: '#e2e8f0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: '#0f172a',
+                  }}
+                >
+                  {formatNumber(remainingAfter)}
+                </div>
+              </div>
+            </div>
+
+            {/* Ghi chú full width */}
+            <div>
+              <label htmlFor="ap-payment-desc" style={fieldLabelStyle}>
+                Ghi chú
+              </label>
+              <textarea
+                id="ap-payment-desc"
+                data-testid="input-ap-payment-desc"
+                rows={2}
+                maxLength={500}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Nhập ghi chú"
+                style={{
+                  width: '100%',
+                  padding: '8px 12px',
+                  fontSize: 13,
+                  color: '#0f172a',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 7,
+                  outline: 'none',
+                  resize: 'vertical',
+                  fontFamily: 'inherit',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </div>
+
+            {/* Phân bổ vào phiếu nhập và phiếu mua dịch vụ */}
+            <div style={{ marginTop: 2 }}>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                  marginBottom: 10,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={allocateToBills}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setAllocateToBills(checked);
+                    if (checked) {
+                      setBillAllocations(computeFifoAllocations(amount, openBills));
+                    }
+                  }}
+                  style={{ width: 15, height: 15, accentColor: '#0d7c66', cursor: 'pointer' }}
+                />
+                <span>Phân bổ vào phiếu nhập và phiếu mua dịch vụ</span>
+              </label>
+
+              <div className="sup-pay-alloc-box">
+                <table className="sup-pay-alloc-table">
+                  <thead>
+                    <tr>
+                      <th>Mã hóa đơn</th>
+                      <th>Thời gian</th>
+                      <th style={{ textAlign: 'right' }}>Giá trị phiếu nhập</th>
+                      <th style={{ textAlign: 'right' }}>Đã trả trước</th>
+                      <th style={{ textAlign: 'right' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <span>Còn cần trả</span>
+                          <Info size={12} color="#64748b" />
+                        </span>
+                      </th>
+                      <th style={{ textAlign: 'right', width: 120 }}>Tiền trả</th>
+                      <th style={{ textAlign: 'right' }}>Còn nợ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allocateToBills && openBills.length > 0 ? (
+                      openBills.map((bill) => {
+                        const payNow = billAllocations[bill.id] ?? 0;
+                        const remainBill = Math.max(0, bill.remainingDue - payNow);
+                        return (
+                          <tr key={bill.id}>
+                            <td style={{ color: '#0d7c66', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                              {bill.docNo}
+                            </td>
+                            <td style={{ color: '#475569', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                              {formatDateTimeVi(bill.transactionDate)}
+                            </td>
+                            <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                              {formatNumber(bill.totalAmount)}
+                            </td>
+                            <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: '#64748b' }}>
+                              {formatNumber(bill.previouslyPaid)}
+                            </td>
+                            <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                              {formatNumber(bill.remainingDue)}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={payNow > 0 ? formatNumber(payNow) : ''}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const digits = e.target.value.replace(/[^\d]/g, '');
+                                  handleBillAllocationChange(
+                                    bill.id,
+                                    bill.remainingDue,
+                                    digits ? Number(digits) : 0
+                                  );
+                                }}
+                                className="sup-pay-alloc-input"
+                              />
+                            </td>
+                            <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                              {formatNumber(remainBill)}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={7} style={{ padding: '32px 16px', textAlign: 'center' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                            <div
+                              style={{
+                                width: 52,
+                                height: 52,
+                                borderRadius: '50%',
+                                background: '#f1f5f9',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#64748b',
+                              }}
+                            >
+                              <Inbox size={24} />
+                            </div>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: '#334155' }}>
+                              Không có kết quả phù hợp
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
-          {/* Footer */}
+          {/* Footer theo layout tham chiếu 2 */}
           <div
             style={{
-              padding: '14px 22px',
+              padding: '12px 24px',
               borderTop: '1px solid #e2e8f0',
-              background: '#f8fafc',
+              background: '#ffffff',
               display: 'flex',
-              flexWrap: 'wrap',
               alignItems: 'center',
-              justifyContent: 'space-between',
+              justifyContent: 'flex-end',
               gap: 10,
               flexShrink: 0,
             }}
           >
-            <div
-              style={{
-                fontSize: 12,
-                color: '#64748b',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                minWidth: 0,
-              }}
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="sup-pay-btn-secondary"
             >
-              {supplier.email && (
-                <>
-                  <Mail size={14} color="#059669" style={{ flexShrink: 0 }} />
-                  <span
-                    style={{
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    Gửi xác nhận tới {supplier.email}
-                  </span>
-                </>
-              )}
-            </div>
+              Bỏ qua
+            </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isSubmitting}
-                className="admin-btn admin-btn-secondary"
-                style={{ height: 38, padding: '0 16px', borderRadius: 9 }}
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                data-testid="btn-ap-payment-submit"
-                disabled={isSubmitDisabled}
-                className="admin-btn admin-btn-primary"
-                style={{
-                  height: 38,
-                  padding: '0 18px',
-                  borderRadius: 9,
-                  gap: 6,
-                  backgroundColor: '#059669',
-                  borderColor: '#059669',
-                  opacity: isSubmitDisabled ? 0.55 : 1,
-                  cursor: isSubmitDisabled ? 'not-allowed' : 'pointer',
-                }}
-              >
-                <CheckCircle2 size={15} />
-                <span>{isSubmitting ? 'Đang xử lý...' : 'Xác nhận thanh toán'}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={isSubmitDisabled}
+              onClick={() => void submitPayment(true)}
+              className="sup-pay-btn-secondary"
+              style={{ opacity: isSubmitDisabled ? 0.55 : 1, cursor: isSubmitDisabled ? 'not-allowed' : 'pointer' }}
+            >
+              Tạo phiếu chi &amp; In
+            </button>
+
+            <button
+              type="submit"
+              data-testid="btn-confirm-ap-payment"
+              disabled={isSubmitDisabled}
+              className="sup-pay-btn-primary"
+              style={{ opacity: isSubmitDisabled ? 0.55 : 1, cursor: isSubmitDisabled ? 'not-allowed' : 'pointer' }}
+            >
+              {isSubmitting && <Loader2 size={14} className="animate-spin" />}
+              <span>{isSubmitting ? 'Đang tạo...' : 'Tạo phiếu chi'}</span>
+            </button>
           </div>
         </form>
       </div>

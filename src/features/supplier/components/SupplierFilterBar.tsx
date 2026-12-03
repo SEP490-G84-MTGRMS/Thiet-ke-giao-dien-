@@ -4,7 +4,7 @@ import type { SupplierFilterState } from '../types/supplier.types';
 import { supplierApi } from '../api/supplierApi';
 import { Search, RotateCcw, X, Download } from 'lucide-react';
 
-type FieldKey = 'code' | 'name' | 'contactPerson' | 'phone';
+type FieldKey = 'code' | 'name' | 'phone';
 type TokenMap = Record<FieldKey, string[]>;
 type QueryMap = Record<FieldKey, string>;
 
@@ -25,12 +25,11 @@ interface FieldConfig {
 const FIELDS: FieldConfig[] = [
   { key: 'code', label: 'Mã NCC', placeholder: 'Nhập mã, Enter để thêm...', minWidth: 200 },
   { key: 'name', label: 'Tên NCC', placeholder: 'Nhập tên, Enter để thêm...', minWidth: 220 },
-  { key: 'contactPerson', label: 'Người LH', placeholder: 'Nhập tên, Enter để thêm...', minWidth: 200 },
   { key: 'phone', label: 'SĐT', placeholder: 'Nhập SĐT, Enter để thêm...', minWidth: 180 },
 ];
 
-const EMPTY_TOKENS: TokenMap = { code: [], name: [], contactPerson: [], phone: [] };
-const EMPTY_QUERIES: QueryMap = { code: '', name: '', contactPerson: '', phone: '' };
+const EMPTY_TOKENS: TokenMap = { code: [], name: [], phone: [] };
+const EMPTY_QUERIES: QueryMap = { code: '', name: '', phone: '' };
 
 interface Props {
   filters: SupplierFilterState;
@@ -58,9 +57,6 @@ function tokensFromFilters(filters: SupplierFilterState): TokenMap {
   return {
     code: uniqueTokens(filters.codes?.length ? filters.codes : filters.code ? [filters.code] : []),
     name: uniqueTokens(filters.names?.length ? filters.names : filters.name ? [filters.name] : []),
-    contactPerson: uniqueTokens(
-      filters.contactPersons?.length ? filters.contactPersons : filters.contactPerson ? [filters.contactPerson] : []
-    ),
     phone: uniqueTokens(filters.phones?.length ? filters.phones : filters.phone ? [filters.phone] : []),
   };
 }
@@ -209,9 +205,7 @@ export const SupplierFilterBar: FC<Props> = ({
             ? item.code
             : field === 'name'
               ? item.name
-              : field === 'contactPerson'
-                ? item.contactPerson
-                : item.phone;
+              : item.phone;
         if (!value?.trim()) continue;
         const key = value.toLowerCase();
         if (selectedSet.has(key) || seen.has(key)) continue;
@@ -317,7 +311,6 @@ export const SupplierFilterBar: FC<Props> = ({
   const collectTokens = (): TokenMap => ({
     code: uniqueTokens([...tokens.code, queries.code]),
     name: uniqueTokens([...tokens.name, queries.name]),
-    contactPerson: uniqueTokens([...tokens.contactPerson, queries.contactPerson]),
     phone: uniqueTokens([...tokens.phone, queries.phone]),
   });
 
@@ -330,7 +323,7 @@ export const SupplierFilterBar: FC<Props> = ({
     phone: '',
     codes: nextTokens.code,
     names: nextTokens.name,
-    contactPersons: nextTokens.contactPerson,
+    contactPersons: [],
     phones: nextTokens.phone,
     supplierType: '',
     supplierIds: undefined,
@@ -605,7 +598,7 @@ export const SupplierFilterBar: FC<Props> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
+          gridTemplateColumns: 'repeat(3, 1fr)',
           gap: '10px 14px',
           marginBottom: 10,
         }}
@@ -616,7 +609,7 @@ export const SupplierFilterBar: FC<Props> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
+          gridTemplateColumns: 'repeat(3, 1fr)',
           gap: '10px 14px',
           alignItems: 'center',
           paddingTop: 2,
@@ -649,12 +642,10 @@ export const SupplierFilterBar: FC<Props> = ({
           </select>
         </div>
 
-        <div />
-
         <div
           className="so-list-filter-actions"
           style={{
-            gridColumn: '3 / span 2',
+            gridColumn: '2 / span 2',
             justifyContent: 'flex-end',
             alignItems: 'center',
             width: '100%',

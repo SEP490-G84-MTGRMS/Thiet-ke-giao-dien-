@@ -11,6 +11,8 @@ interface Props {
   currentBranchId: string;
   currentBranchName: string;
   products: Product[];
+  /** Khi mở từ nút "Chọn lô" trên 1 dòng hàng cụ thể -> chỉ hiển thị lô của sản phẩm này */
+  lockedProduct?: Product | null;
   onSelectBatchToCart?: (
     product: Product,
     batchId?: string,
@@ -62,6 +64,7 @@ export const PosInventoryLookupModal: FC<Props> = ({
   onClose,
   currentBranchId,
   products,
+  lockedProduct = null,
   onSelectBatchToCart,
 }) => {
   const [selectedProductId, setSelectedProductId] = useState('');
@@ -87,13 +90,17 @@ export const PosInventoryLookupModal: FC<Props> = ({
   useEffect(() => {
     if (!isOpen) {
       setSelectedProductId('');
+    } else if (lockedProduct?.id) {
+      setSelectedProductId(lockedProduct.id);
     }
-  }, [isOpen]);
+  }, [isOpen, lockedProduct?.id]);
 
-  const selectedProduct = useMemo(
-    () => products.find((p) => p.id === selectedProductId) ?? null,
-    [products, selectedProductId]
-  );
+  const selectedProduct = useMemo(() => {
+    if (lockedProduct) {
+      return products.find((p) => p.id === lockedProduct.id) ?? lockedProduct;
+    }
+    return products.find((p) => p.id === selectedProductId) ?? null;
+  }, [products, selectedProductId, lockedProduct]);
 
   const requestKey = `${currentBranchId}:${selectedProduct?.id || ''}`;
   const batches = batchResult?.key === requestKey ? batchResult.items : [];
@@ -103,9 +110,9 @@ export const PosInventoryLookupModal: FC<Props> = ({
   } | null>(null);
   const availablePackages = packageResult?.key === requestKey ? packageResult.items : [];
 
-  // Tải các lô mẫu của các sản phẩm tại chi nhánh khi mở modal
+  // Tải các lô mẫu của các sản phẩm tại chi nhánh khi mở modal (bỏ qua khi đang khóa theo 1 sản phẩm)
   useEffect(() => {
-    if (!isOpen || !currentBranchId || selectedProductId) return;
+    if (!isOpen || !currentBranchId || selectedProductId || lockedProduct) return;
     let active = true;
     const candidates = products.filter((p) => p.quantityOnHand > 0).slice(0, 8);
     if (candidates.length === 0) {
@@ -229,7 +236,17 @@ export const PosInventoryLookupModal: FC<Props> = ({
           className="pos-modal-header"
           style={{ padding: '12px 16px', borderBottom: '1px solid #e2e8f0' }}
         >
-          <span style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>Tra cứu lô hàng</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
+              {lockedProduct ? `Chọn lô — ${lockedProduct.name}` : 'Tra cứu lô hàng'}
+            </span>
+            {lockedProduct && (
+              <span style={{ fontSize: 12, color: '#64748b' }}>
+                {lockedProduct.sku || lockedProduct.barcode}
+                {lockedProduct.baseUnit ? ` · ĐVT: ${cleanUnit(lockedProduct.baseUnit)}` : ''}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             className="pos-modal-close-btn"
@@ -241,27 +258,29 @@ export const PosInventoryLookupModal: FC<Props> = ({
         </div>
 
         <div className="pos-modal-body" style={{ padding: '14px 16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <div style={{ flex: 1 }}>
-              <PosProductSearchInput
-                products={products}
-                onSelectProduct={(product) => setSelectedProductId(product.id)}
-                placeholder="Tìm sản phẩm..."
-                ariaLabel="Tìm sản phẩm"
-                resetTrigger={isOpen}
-              />
+          {!lockedProduct && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <div style={{ flex: 1 }}>
+                <PosProductSearchInput
+                  products={products}
+                  onSelectProduct={(product) => setSelectedProductId(product.id)}
+                  placeholder="Tìm sản phẩm..."
+                  ariaLabel="Tìm sản phẩm"
+                  resetTrigger={isOpen}
+                />
+              </div>
+              {selectedProduct && (
+                <button
+                  type="button"
+                  className="pos-btn-secondary"
+                  onClick={() => setSelectedProductId('')}
+                  style={{ whiteSpace: 'nowrap', height: 36 }}
+                >
+                  Tất cả lô
+                </button>
+              )}
             </div>
-            {selectedProduct && (
-              <button
-                type="button"
-                className="pos-btn-secondary"
-                onClick={() => setSelectedProductId('')}
-                style={{ whiteSpace: 'nowrap', height: 36 }}
-              >
-                Tất cả lô
-              </button>
-            )}
-          </div>
+          )}
 
           {/* Khu vực danh sách lô cố định chiều cao & cuộn dọc */}
           <div

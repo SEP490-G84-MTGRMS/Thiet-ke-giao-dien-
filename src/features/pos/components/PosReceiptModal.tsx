@@ -264,7 +264,56 @@ export const PosReceiptModal: FC<Props> = ({ isOpen, receiptData, onClose }) => 
                   <span>Tiền khách trả:</span>
                   <span className="text-[11px] text-slate-500 font-medium">({receiptData.paymentMethodText})</span>
                 </div>
-                {receiptData.paymentMethodText.includes('Tiền mặt') ? (
+                {receiptData.paymentSplits && receiptData.paymentSplits.length > 0 ? (
+                  <>
+                    {receiptData.paymentSplits.map((sp, i) => (
+                      <div key={i} className="flex justify-between items-center pl-4 text-slate-600">
+                        <span>
+                          {sp.method === 'CASH'
+                            ? 'Tiền mặt:'
+                            : sp.method === 'BANK'
+                            ? 'Chuyển khoản:'
+                            : 'Ghi nợ:'}
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          {sp.amount.toLocaleString('vi-VN')} đ
+                        </span>
+                      </div>
+                    ))}
+                    {(() => {
+                      const cashSplit = receiptData.paymentSplits
+                        .filter((s) => s.method === 'CASH')
+                        .reduce((sum, s) => sum + s.amount, 0);
+                      const cashChange =
+                        cashSplit > 0 && receiptData.cashTendered
+                          ? Math.max(0, receiptData.cashTendered - cashSplit)
+                          : 0;
+                      const debtSplit = receiptData.paymentSplits
+                        .filter((s) => s.method === 'CREDIT')
+                        .reduce((sum, s) => sum + s.amount, 0);
+                      return (
+                        <>
+                          {cashChange > 0 && (
+                            <div className="flex justify-between items-center text-slate-700 font-medium">
+                              <span>Tiền thừa trả khách:</span>
+                              <span className="font-mono tabular-nums text-slate-900">
+                                {cashChange.toLocaleString('vi-VN')} đ
+                              </span>
+                            </div>
+                          )}
+                          {debtSplit > 0 && (
+                            <div className="flex justify-between items-center text-slate-800 font-bold">
+                              <span>Còn nợ:</span>
+                              <span className="font-mono tabular-nums">
+                                {debtSplit.toLocaleString('vi-VN')} đ
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </>
+                ) : receiptData.paymentMethodText.includes('Tiền mặt') ? (
                   <>
                     <div className="flex justify-between items-center pl-4 text-slate-600">
                       <span>Tiền mặt:</span>
