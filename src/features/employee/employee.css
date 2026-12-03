@@ -1,0 +1,912 @@
+/* ==========================================================================
+   Employee Management Stylesheet (KiotViet Modern / Deep Teal Design System)
+   ========================================================================== */
+
+:root {
+  --emp-teal-primary: #0F766E;
+  --emp-teal-hover: #115E59;
+  --emp-teal-dark: #134E4A;
+  --emp-teal-light: #CCFBF1;
+  --emp-teal-bg: #F0FDFA;
+  
+  --emp-bg: var(--bg-soft-blue, #F0FDFA);
+  --emp-surface: #FFFFFF;
+  --emp-border: #E2E8F0;
+  --emp-border-light: #F1F5F9;
+  
+  --emp-text-primary: #1E293B;
+  --emp-text-secondary: #64748B;
+  --emp-text-muted: #94A3B8;
+  
+  --emp-success: #10B981;
+  --emp-success-light: #ECFDF5;
+  --emp-danger: #EF4444;
+  --emp-danger-light: #FEF2F2;
+  --emp-warning: #F59E0B;
+  --emp-warning-light: #FFFBEB;
+  --emp-info: #3B82F6;
+  --emp-info-light: #EFF6FF;
+
+  --emp-radius-sm: 8px;
+  --emp-radius-md: 12px;
+  --emp-radius-lg: 16px;
+  --emp-radius-xl: 24px;
+  --emp-radius-pill: 9999px;
+
+  --emp-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --emp-shadow-md: 0 4px 12px rgba(15, 118, 110, 0.08);
+  --emp-shadow-lg: 0 12px 32px rgba(15, 118, 110, 0.12);
+  --emp-shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.18);
+}
+
+.emp-page-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background-color: transparent;
+  width: 100%;
+  padding: 0;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  color: var(--emp-text-primary);
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ─── Header & Top Actions ─── */
+.emp-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: var(--emp-surface);
+  padding: 14px 20px;
+  border-radius: var(--emp-radius-xl);
+  box-shadow: var(--emp-shadow-sm);
+  border: 1px solid var(--emp-border);
+  flex-shrink: 0;
+}
+
+.emp-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--emp-text-primary);
+}
+
+.emp-header-title .count-badge {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: var(--emp-radius-pill);
+  background: var(--emp-teal-light);
+  color: var(--emp-teal-dark);
+}
+
+.emp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ─── Search Input ─── */
+.emp-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 320px;
+}
+
+.emp-search-box input {
+  width: 100%;
+  height: 40px;
+  padding: 8px 16px 8px 38px;
+  border-radius: var(--emp-radius-pill);
+  border: 1px solid var(--emp-border);
+  background: #F8FAFC;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.emp-search-box input:focus {
+  border-color: var(--emp-teal-primary);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.emp-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--emp-text-muted);
+  pointer-events: none;
+}
+
+/* ─── Button Styles ─── */
+.emp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--emp-radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid transparent;
+  user-select: none;
+}
+
+.emp-btn-primary {
+  background: var(--emp-teal-primary);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.25);
+}
+
+.emp-btn-primary:hover {
+  background: var(--emp-teal-hover);
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35);
+}
+
+.emp-btn-secondary {
+  background: #FFFFFF;
+  color: var(--emp-text-primary);
+  border-color: var(--emp-border);
+}
+
+.emp-btn-secondary:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.emp-btn-outline-teal {
+  background: var(--emp-teal-bg);
+  color: var(--emp-teal-primary);
+  border-color: var(--emp-teal-light);
+}
+
+.emp-btn-outline-teal:hover {
+  background: var(--emp-teal-light);
+  color: var(--emp-teal-dark);
+}
+
+.emp-btn-danger-outline {
+  background: var(--emp-danger-light);
+  color: var(--emp-danger);
+  border-color: #FECACA;
+}
+
+.emp-btn-danger-outline:hover {
+  background: #FEE2E2;
+}
+
+/* ─── Badge with count (Duyệt yêu cầu) ─── */
+.emp-approval-btn {
+  position: relative;
+}
+
+.emp-pending-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: var(--emp-danger);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--emp-radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.4);
+}
+
+/* ─── Main Content Layout (Sidebar + Table) ─── */
+.emp-main-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+@media (max-width: 1024px) {
+  .emp-main-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ─── Sidebar Filter ─── */
+.emp-filter-sidebar {
+  background: var(--emp-surface);
+  border-radius: var(--emp-radius-xl);
+  border: 1px solid var(--emp-border);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: var(--emp-shadow-sm);
+}
+
+.emp-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emp-filter-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--emp-text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.emp-filter-title a {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  color: var(--emp-teal-primary);
+  text-decoration: none;
+}
+
+.emp-radio-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--emp-text-primary);
+  cursor: pointer;
+}
+
+.emp-radio-label input[type="radio"] {
+  accent-color: var(--emp-teal-primary);
+  width: 16px;
+  height: 16px;
+}
+
+.emp-filter-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--emp-radius-sm);
+  border: 1px solid var(--emp-border);
+  background: #FFFFFF;
+  font-size: 13px;
+  outline: none;
+  color: var(--emp-text-primary);
+  cursor: pointer;
+}
+
+.emp-filter-select:focus {
+  border-color: var(--emp-teal-primary);
+}
+
+.emp-branch-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--emp-teal-light);
+  color: var(--emp-teal-dark);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--emp-radius-pill);
+}
+
+.emp-branch-tag button {
+  background: transparent;
+  border: none;
+  color: var(--emp-teal-dark);
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+}
+
+/* ─── Employee Table ─── */
+.emp-table-container {
+  background: var(--emp-surface);
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.emp-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.emp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+.emp-table thead tr {
+  background: #f8fafc;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.emp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #f8fafc;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: left;
+  border-bottom: 1px solid #cbd5e1;
+  white-space: nowrap;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.emp-table th.align-right,
+.emp-table td.align-right {
+  text-align: right;
+}
+
+.emp-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.emp-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.emp-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  font-size: 12.5px;
+  vertical-align: middle;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emp-avatar-cell {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--emp-radius-pill);
+  background: #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: #475569;
+  overflow: hidden;
+}
+
+.emp-avatar-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emp-name-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.emp-warning-icon {
+  color: var(--emp-warning);
+  font-size: 14px;
+}
+
+.emp-debt-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #0F766E;
+}
+
+.emp-debt-value.zero {
+  color: var(--emp-text-muted);
+  font-weight: 400;
+}
+
+/* ─── Status Pill (Text + Color Only) ─── */
+.emp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  border: none !important;
+  outline: none;
+}
+
+.emp-status-pill.active {
+  background: transparent !important;
+  color: #059669 !important;
+  border: none !important;
+}
+
+.emp-status-pill.inactive {
+  background: transparent !important;
+  color: #64748B !important;
+  border: none !important;
+}
+
+.emp-status-pill.warning {
+  background: transparent !important;
+  color: #D97706 !important;
+  border: none !important;
+}
+
+.emp-status-pill.danger {
+  background: transparent !important;
+  color: #DC2626 !important;
+  border: none !important;
+}
+
+/* ─── Modal Overlays ─── */
+.emp-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.emp-modal-card {
+  background: #FFFFFF;
+  border-radius: var(--emp-radius-xl);
+  box-shadow: var(--emp-shadow-modal);
+  width: 900px;
+  max-width: 95vw;
+  height: 85vh;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalFadeIn 0.2s ease-out;
+}
+
+.emp-modal-box {
+  background: #FFFFFF;
+  border-radius: var(--emp-radius-lg, 16px);
+  box-shadow: var(--emp-shadow-modal, 0 20px 48px rgba(15, 23, 42, 0.2));
+  border: 1px solid var(--emp-border, #E2E8F0);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalFadeIn 0.2s ease-out;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.emp-modal-card > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.emp-modal-header {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--emp-border);
+  background: #FFFFFF;
+}
+
+.emp-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--emp-text-primary);
+}
+
+.emp-modal-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  color: var(--emp-text-muted);
+  cursor: pointer;
+  border-radius: var(--emp-radius-pill);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.emp-modal-close-btn:hover {
+  background: #F1F5F9;
+  color: var(--emp-text-primary);
+}
+
+.emp-modal-tabs {
+  flex-shrink: 0;
+  display: flex;
+  border-bottom: 1px solid var(--emp-border);
+  background: #F8FAFC;
+  padding: 0 24px;
+}
+
+.emp-modal-tab-btn {
+  padding: 14px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--emp-text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+}
+
+.emp-modal-tab-btn.active {
+  color: var(--emp-teal-primary);
+  background: #FFFFFF;
+}
+
+.emp-modal-tab-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--emp-teal-primary);
+  border-radius: 3px 3px 0 0;
+}
+
+.emp-modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+/* Custom Scrollbar cho modal body */
+.emp-modal-body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.emp-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.emp-modal-body::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 6px;
+}
+
+.emp-modal-body::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.emp-modal-footer {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--emp-border);
+  background: #F8FAFC;
+}
+
+/* ─── Form Inputs ─── */
+.emp-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.emp-form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--emp-text-primary);
+}
+
+.emp-form-label .required {
+  color: var(--emp-danger);
+}
+
+.emp-form-input,
+.emp-form-select,
+.emp-form-textarea {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--emp-radius-sm);
+  border: 1px solid var(--emp-border);
+  background: #FFFFFF;
+  font-size: 13px;
+  color: var(--emp-text-primary);
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.emp-form-textarea {
+  height: auto;
+  padding: 10px 14px;
+}
+
+.emp-form-input:focus,
+.emp-form-select:focus,
+.emp-form-textarea:focus {
+  border-color: var(--emp-teal-primary);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
+}
+
+.emp-section-card {
+  background: #FFFFFF;
+  border-radius: var(--emp-radius-md);
+  border: 1px solid var(--emp-border);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.emp-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--emp-text-primary);
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* ─── Avatar Upload Box ─── */
+.emp-avatar-upload-box {
+  width: 140px;
+  height: 140px;
+  border-radius: var(--emp-radius-lg);
+  border: 2px dashed #CBD5E1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: #F8FAFC;
+  transition: all 0.2s;
+  overflow: hidden;
+  position: relative;
+}
+
+.emp-avatar-upload-box:hover {
+  border-color: var(--emp-teal-primary);
+  background: var(--emp-teal-bg);
+}
+
+.emp-avatar-upload-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ─── Grid layouts ─── */
+.emp-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.emp-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .emp-grid-2,
+  .emp-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ─── KPI & Summary Stat Cards ─── */
+.emp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 1200px) {
+  .emp-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .emp-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.emp-kpi-card {
+  background: var(--emp-surface);
+  border-radius: var(--emp-radius-lg);
+  border: 1px solid var(--emp-border);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--emp-shadow-sm);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.emp-kpi-card:hover {
+  box-shadow: var(--emp-shadow-md);
+  transform: translateY(-1px);
+}
+
+.emp-kpi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.emp-kpi-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--emp-text-secondary);
+}
+
+.emp-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--emp-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.emp-kpi-icon--teal {
+  background: var(--emp-teal-bg);
+  color: var(--emp-teal-primary);
+}
+
+.emp-kpi-icon--blue {
+  background: var(--emp-info-light);
+  color: var(--emp-info);
+}
+
+.emp-kpi-icon--amber {
+  background: var(--emp-warning-light);
+  color: var(--emp-warning);
+}
+
+.emp-kpi-icon--emerald {
+  background: var(--emp-success-light);
+  color: var(--emp-success);
+}
+
+.emp-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--emp-text-primary);
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-kpi-sub {
+  font-size: 12px;
+  color: var(--emp-text-muted);
+}
+
+/* ─── Bộ điều hướng ngày / tuần / tháng chuẩn đồng bộ ─── */
+.emp-date-navigator {
+  display: inline-flex;
+  align-items: center;
+  background: #FFFFFF;
+  border: 1px solid var(--emp-border, #CBD5E1);
+  border-radius: 8px;
+  padding: 3px 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  font-family: var(--font-sans, 'Be Vietnam Pro', sans-serif);
+  user-select: none;
+}
+
+.emp-date-navigator-btn {
+  background: #F1F5F9;
+  border: 1px solid var(--emp-border, #CBD5E1);
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--emp-text-primary, #1E293B);
+  transition: all 0.15s ease;
+  padding: 0;
+  line-height: 1;
+}
+
+.emp-date-navigator-btn:hover {
+  background: #E2E8F0;
+  color: #0F172A;
+}
+
+.emp-date-navigator-label {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--emp-text-primary, #1E293B);
+  padding: 0 14px;
+  white-space: nowrap;
+  letter-spacing: normal;
+  line-height: 20px;
+}
+
+@keyframes empSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.emp-spin-icon {
+  animation: empSpin 1s linear infinite;
+}

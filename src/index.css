@@ -1,0 +1,142 @@
+/* ==========================================================================
+   MT-GRMS - Global Design System & Core Styles
+   Phong cách chuẩn Bo tròn toàn diện (Pill & 24-28px) | Deep Teal (#0F766E) | Be Vietnam Pro
+   ========================================================================== */
+
+@import "./styles/landing.css";
+@import "./styles/admin.css";
+@import "./styles/auth.css";
+@import "./styles/dashboard.css";
+@import "./styles/store-hub.css";
+@import "./styles/finance-tokens.css";
+@import "./styles/finance.css";
+@import "./styles/tailwind-compat.css";
+
+:root {
+  /* Brand Deep Teal Palette - MÃ MÀU CHỦ ĐẠO TOÀN DỰ ÁN (#0F766E) */
+  --blue-primary: #0f766e;
+  --blue-hover: #115e59;
+  --blue-dark: #134e4a;
+  --blue-light: #f0fdfa;
+  --blue-subtle: #ccfbf1;
+  --blue-border: #99f6e4;
+  --cyan-accent: #14b8a6;
+
+  /* Functional Status Colors (Màu trạng thái nghiệp vụ bán lẻ) */
+  --green-money: #00c853;
+  --green-light: #e8f9ee;
+  --green-border: #bbf7d0;
+
+  --orange-accent: #ff9500;
+  --orange-light: #fff8eb;
+  --orange-border: #ffe8cc;
+
+  --red-accent: #ff3b30;
+  --red-light: #fff0f0;
+  --red-border: #ffd6d6;
+
+  /* Neutrals & Surfaces */
+  --bg-page: #ffffff;
+  --bg-soft-blue: #ffffff;
+  --bg-card: #ffffff;
+  --border-light: #edf2f9;
+  --border-subtle: #e5edf8;
+
+  --text-main: #111827;
+  --text-muted: #4b5563;
+  --text-faint: #9ca3af;
+
+  /* Typography */
+  --font-sans:
+    "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  --font-mono:
+    "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+
+  /* Crisp Rounded Scale (đồng bộ chuẩn 6px/8px) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-pill: 6px;
+
+  /* Shadows */
+  --shadow-sm: 0 2px 8px rgba(15, 118, 110, 0.04);
+  --shadow-card: 0 10px 30px rgba(15, 118, 110, 0.06);
+  --shadow-floating: 0 18px 48px rgba(15, 118, 110, 0.08);
+  --shadow-blue-glow: 0 10px 25px -4px rgba(15, 118, 110, 0.32);
+}
+
+/* Base Root layout override */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  text-align: left;
+  font-family: var(--font-sans);
+}
+
+/* Đồng bộ toàn bộ các thẻ form, nút và bảng kế thừa font prototype chuẩn (Be Vietnam Pro) */
+button,
+input,
+optgroup,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Đồng bộ class .font-mono luôn dùng font chuẩn JetBrains Mono */
+.font-mono,
+.tabular-nums.font-mono {
+  font-family: var(--font-mono) !important;
+}
+
+/* ── Custom Sleek Thin Scrollbar toàn dự án ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  transition: background-color 0.15s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

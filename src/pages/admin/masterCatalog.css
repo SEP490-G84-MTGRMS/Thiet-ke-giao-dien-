@@ -1,0 +1,8 @@
+.admin-master-catalog { padding-bottom: 24px; }
+.catalog-template-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .catalog-template-kpis { grid-template-columns: 1fr; } }
+.catalog-initialization-policy { display: flex; align-items: flex-start; gap: 16px; padding: 22px; margin-bottom: 20px; background: #fff; border: 1px solid #e2eaf0; border-radius: 10px; }
+.catalog-initialization-policy > div { flex: 1; min-width: 0; }
+.catalog-initialization-policy h2 { margin: 0 0 8px; font-size: 15px; }
+.catalog-initialization-policy p { margin: 6px 0 0; font-size: 12px; color: #64748b; line-height: 1.8; }
+@media (max-width: 640px) { .catalog-initialization-policy { flex-wrap: wrap; } .catalog-initialization-policy > div { flex-basis: calc(100% - 60px); } }

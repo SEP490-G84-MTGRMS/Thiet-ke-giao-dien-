@@ -1,0 +1,96 @@
+.admin-billing-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; max-width: 1560px; width: 100%; margin: 0 auto; padding-bottom: 24px; }
+.admin-billing-page .plans-hero, .admin-billing-page .plans-kpis { margin-bottom: 0; }
+.billing-kpis .plans-kpi { min-width: 0; align-content: start; }
+.billing-kpis .plans-kpi strong { font-size: clamp(18px, 1.6vw, 24px); overflow-wrap: anywhere; }
+.billing-kpis .plans-kpi small { grid-column: 1 / -1; font-size: 11px; color: #718096; line-height: 1.6; }
+.billing-toolbar { flex-wrap: wrap; margin: 0; gap: 10px; }
+.billing-toolbar .plans-search { flex: 1 1 300px; min-width: 0; }
+.billing-toolbar select { flex: 0 1 190px; max-width: 100%; }
+.billing-demo-notice { padding: 12px 16px; background: #f8fafc; color: #64748b; border: 1px solid #e2eaf0; border-radius: 14px; font-size: 12px; line-height: 1.7; }
+.billing-table-card { flex: 0 0 auto; }
+.billing-table-card .plans-table-scroll { max-height: 65vh; }
+.billing-table { table-layout: fixed; min-width: 1000px; }
+.billing-table th:first-child { width: 20%; }
+.billing-table th:nth-child(2) { width: 20%; }
+.billing-table th:nth-child(3) { width: 23%; }
+.billing-table th:nth-child(4) { width: 15%; }
+.billing-table th:nth-child(5) { width: 12%; }
+.billing-table th:last-child { width: 10%; }
+.billing-table td { overflow-wrap: anywhere; line-height: 1.6; }
+.billing-align-right { text-align: right; }
+.billing-code { color: #0f766e; font-size: 12px; }
+.billing-money { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.billing-status { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: #f1f5f9; color: #64748b; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.billing-status-success { background: #eaf6f4; color: #0f766e; }
+.billing-status-pending { background: #fff8eb; color: #a16207; }
+.billing-status-failed { background: #fff1f2; color: #be123c; }
+.billing-row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; }
+.billing-action { border: 1px solid #d9e4eb; border-radius: 6px; background: #fff; color: #0f766e; font: inherit; font-size: 11px; min-height: 30px; padding: 5px 9px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+.billing-action:hover { background: #edf7f5; border-color: #0f766e; }
+.billing-action-primary { background: #0f766e; color: #fff; border-color: #0f766e; }
+.billing-action-primary:hover { background: #115e59; }
+.billing-modal-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0f172a66; }
+.billing-modal { width: min(900px, 100%); max-height: 92vh; display: flex; flex-direction: column; background: #fff; border: 1px solid #e2eaf0; border-radius: 10px; overflow: hidden; box-shadow: 0 24px 70px #14253e26; font-family: 'Be Vietnam Pro', sans-serif; }
+.billing-modal.admin-plans { max-width: 900px; }
+.billing-modal-header { padding: 20px 24px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #e2eaf0; flex-shrink: 0; }
+.billing-modal-header > div { min-width: 0; }
+.billing-modal-header h2 { margin: 0 0 5px; font-size: 17px; line-height: 1.5; }
+.billing-modal-header small { color: #718096; font-size: 11px; overflow-wrap: anywhere; }
+.billing-close { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; margin-left: auto; border: 0; border-radius: 6px; background: #f1f5f9; color: #64748b; cursor: pointer; }
+.billing-modal-body { min-height: 0; overflow-y: auto; padding: 28px; }
+.billing-invoice-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid #e2eaf0; }
+.billing-brand { font-size: 24px; font-weight: 800; color: #0f766e; }
+.billing-invoice-heading h3 { margin: 10px 0 6px; font-size: 14px; }
+.billing-invoice-heading p { color: #718096; margin: 0; font-size: 12px; }
+.billing-invoice-heading > div:last-child { text-align: right; }
+.billing-invoice-heading small { display: block; margin-top: 12px; font-size: 11px; color: #718096; }
+.billing-customer { margin-top: 24px; }
+.billing-modal-body h3 { font-size: 13px; margin: 0 0 16px; }
+.billing-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; margin: 0; }
+.billing-info-grid > div { min-width: 0; }
+.billing-info-grid dt, .billing-payment-info dt { color: #718096; font-size: 11px; }
+.billing-info-grid dd { font-size: 12px; margin: 7px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.billing-service { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-top: 24px; padding: 18px; background: #f8fafc; border: 1px solid #e2eaf0; border-radius: 8px; }
+.billing-service h3 { margin: 0; }
+.billing-service p { font-size: 11px; color: #718096; line-height: 1.7; margin: 8px 0 0; }
+.billing-invoice-bottom { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; margin-top: 24px; }
+.billing-payment-info { margin: 0; }
+.billing-payment-info > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; margin-bottom: 10px; }
+.billing-payment-info dd { font-size: 11px; margin: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.billing-totals { background: #f8fafc; border-radius: 8px; padding: 18px; font-size: 12px; }
+.billing-totals > div { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.billing-totals strong { font-family: 'JetBrains Mono', monospace; white-space: nowrap; font-size: 12px; }
+.billing-totals .billing-total { padding-top: 16px; margin-bottom: 0; border-top: 1px solid #d9e4eb; color: #0f766e; font-weight: 700; }
+.billing-note { margin-top: 22px; padding: 16px; border: 1px solid #e2eaf0; border-radius: 14px; }
+.billing-note h3 { margin-bottom: 8px; }
+.billing-note p { margin: 0; font-size: 12px; line-height: 1.7; color: #64748b; overflow-wrap: anywhere; }
+.billing-modal-footer { padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid #e2eaf0; flex-shrink: 0; }
+.billing-modal-footer > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.billing-modal.billing-reconcile { max-width: 560px; }
+.billing-reconcile form { min-height: 0; overflow-y: auto; }
+.billing-reconcile-summary { display: flex; flex-direction: column; gap: 10px; padding: 20px; background: #f8fafc; border: 1px solid #e2eaf0; border-radius: 8px; font-size: 13px; }
+.billing-reconcile-summary strong { font-size: 24px; color: #0f766e; }
+.billing-reconcile-summary small { font-size: 11px; color: #718096; }
+.billing-reconcile-instruction { color: #64748b; font-size: 12px; line-height: 1.8; margin: 20px 0; }
+.billing-note-input { display: flex; flex-direction: column; gap: 10px; font-size: 12px; font-weight: 600; }
+.billing-note-input textarea { width: 100%; padding: 12px; border: 1px solid #d9e4eb; border-radius: 14px; font: inherit; font-weight: 400; line-height: 1.7; resize: vertical; }
+.billing-note-input textarea:focus { outline: 2px solid #cce9e4; border-color: #0f766e; }
+.billing-error { color: #b91c1c; font-size: 12px; }
+@media (max-width: 1000px) { .billing-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .billing-kpis { grid-template-columns: 1fr; }
+  .billing-toolbar select { flex: 1 1 100%; width: 100%; }
+  .billing-modal-overlay { padding: 12px; }
+  .billing-modal-header, .billing-modal-body, .billing-modal-footer { padding: 18px; }
+  .billing-info-grid, .billing-invoice-bottom { grid-template-columns: 1fr; }
+  .billing-invoice-heading, .billing-service { flex-direction: column; }
+  .billing-invoice-heading > div:last-child { text-align: left; }
+}
+@media print {
+  body * { visibility: hidden; }
+  #printableInvoice, #printableInvoice * { visibility: visible; }
+  .billing-modal-overlay { position: absolute; display: block; padding: 0; background: #fff; overflow: visible; }
+  .invoice-modal-card { max-height: none; width: 100%; max-width: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  .invoice-modal-card .billing-modal-header, .invoice-modal-card .billing-modal-footer { display: none; }
+  #printableInvoice { overflow: visible; max-height: none; width: 100%; padding: 20px; }
+}

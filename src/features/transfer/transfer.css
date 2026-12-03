@@ -1,0 +1,429 @@
+/* ==========================================================================
+   Transfer Feature Styles (FE-15 Inter-Branch Inventory Transfer)
+   Đồng nhất tuyệt đối với Design System KiotViet Style:
+   - Deep Teal (#0F766E), Be Vietnam Pro, Bo tròn 24px (cards) & 9999px (pills)
+   - Header Toolbar bo tròn 24px với Icon, Pill count, Ô tìm kiếm bo tròn
+   - Nút .btn-primary-teal & .btn-secondary-white
+   - Sidebar card bo tròn 24px, table wrapper 24px
+   ========================================================================== */
+
+.transfer-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.transfer-header-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: #ffffff;
+  padding: 14px 20px;
+  border-radius: var(--radius-xl, 24px);
+  box-shadow: 0 4px 16px rgba(15, 118, 110, 0.05);
+  border: 1px solid var(--border-light, #edf2f9);
+  flex-shrink: 0;
+}
+
+.transfer-title-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.transfer-title-area h1 {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-main, #0f172a);
+  margin: 0;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.transfer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Grid Layout */
+.transfer-grid {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 20px;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 1024px) {
+  .transfer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Create Transfer Page Responsive Layout (FE-15) */
+.transfer-create-container {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.transfer-create-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  max-width: 750px;
+  flex-wrap: wrap;
+}
+
+.transfer-create-search-box {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 380px;
+}
+
+.transfer-create-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .transfer-create-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .transfer-create-header-left {
+    width: 100%;
+    max-width: 100%;
+  }
+  .transfer-create-search-box {
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
+}
+
+/* Sidebar filter */
+.transfer-sidebar {
+  background: #ffffff;
+  border-radius: var(--radius-xl, 24px);
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(15, 118, 110, 0.05);
+  border: 1px solid var(--border-light, #edf2f9);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.transfer-sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.transfer-sidebar-header h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+}
+
+.transfer-action-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue-primary, #0F766E);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  transition: all 0.2s ease;
+}
+
+.transfer-action-link:hover {
+  background: var(--blue-light, #F0FDFA);
+  text-decoration: underline;
+}
+
+/* Tags in Status Filter */
+.transfer-tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.transfer-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background-color: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  border-radius: var(--radius-pill, 9999px);
+  font-size: 12px;
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.transfer-tag-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: #0f766e;
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.transfer-tag-del:hover {
+  color: #dc2626;
+}
+
+/* Table Wrapper */
+.transfer-table-wrapper {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.transfer-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.transfer-table-summary-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 12.5px;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+.transfer-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.transfer-table th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 10px 12px;
+  border-bottom: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+
+.transfer-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  color: #1e293b;
+  font-size: 12.5px;
+}
+
+.transfer-table tr:hover td {
+  background-color: #f8fafc;
+}
+
+.transfer-link {
+  color: var(--blue-primary, #0F766E);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.transfer-link:hover {
+  text-decoration: underline;
+}
+
+/* Status Text + Icon (Không nền, không border) */
+.transfer-status-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.transfer-status-text.draft {
+  color: #64748b;
+}
+
+.transfer-status-text.transit {
+  color: #2563eb;
+}
+
+.transfer-status-text.received {
+  color: #16a34a;
+}
+
+.transfer-status-text.cancelled {
+  color: #dc2626;
+}
+
+/* Status Badges */
+.transfer-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill, 9999px);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.transfer-status-draft {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.transfer-status-transit {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.transfer-status-received {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.transfer-status-cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+/* Footer Pagination */
+.transfer-footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 24px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  font-size: 13px;
+  color: #64748b;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.transfer-page-control-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.transfer-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.transfer-page-btn.active {
+  background-color: #0F766E;
+  border-color: #0F766E;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.transfer-page-btn:hover:not(.active) {
+  background-color: #f1f5f9;
+}
+
+.transfer-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+
+
+.transfer-receive-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  align-items: start;
+  gap: 24px;
+}
+
+.transfer-receive-layout > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 950px) {
+  .transfer-receive-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.transfer-receive-actions {
+  display: flex;
+  justify-content: flex-end;
+}
