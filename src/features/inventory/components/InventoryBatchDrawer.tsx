@@ -99,25 +99,27 @@ export const InventoryBatchDrawer: FC<Props> = ({ isOpen, onClose, item }) => {
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.4)',
+        backgroundColor: 'rgba(15, 23, 42, 0.45)',
         backdropFilter: 'blur(2px)',
         zIndex: 9999,
         display: 'flex',
-        justifyContent: 'flex-end',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
       }}
       onClick={onClose}
     >
       <div
         style={{
           width: '100%',
-          maxWidth: 760,
+          maxWidth: 960,
+          maxHeight: '88vh',
           background: '#ffffff',
-          height: '100%',
-          boxShadow: '-8px 0 24px rgba(0, 0, 0, 0.15)',
+          borderRadius: 12,
+          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          animation: 'slideInRight 0.2s ease-out',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -289,15 +291,19 @@ export const InventoryBatchDrawer: FC<Props> = ({ isOpen, onClose, item }) => {
                 : 'Không có lô hàng nào khớp với bộ lọc hiện tại.'}
             </div>
           ) : (
-            <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflowX: 'auto' }}>
               <table className="so-list-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: '#f8fafc' }}>
-                    <th style={{ width: 38, textAlign: 'center', padding: '10px 8px', fontSize: 11.5 }}>#</th>
+                    <th style={{ width: 36, textAlign: 'center', padding: '10px 8px', fontSize: 11.5 }}>#</th>
                     <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 11.5 }}>Mã lô</th>
+                    <th style={{ textAlign: 'center', padding: '10px 8px', fontSize: 11.5 }}>ĐVT</th>
                     <th style={{ textAlign: 'center', padding: '10px 8px', fontSize: 11.5 }}>Ngày SX</th>
                     <th style={{ textAlign: 'center', padding: '10px 8px', fontSize: 11.5 }}>Hạn sử dụng</th>
-                    <th style={{ textAlign: 'right', padding: '10px 10px', fontSize: 11.5 }}>Khả dụng</th>
+                    <th style={{ textAlign: 'right', padding: '10px 8px', fontSize: 11.5 }}>Tồn lô</th>
+                    <th style={{ textAlign: 'right', padding: '10px 8px', fontSize: 11.5 }}>Đã giữ</th>
+                    <th style={{ textAlign: 'right', padding: '10px 8px', fontSize: 11.5 }}>Khả dụng</th>
+                    <th style={{ textAlign: 'right', padding: '10px 8px', fontSize: 11.5 }}>Đang đặt</th>
                     <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 11.5 }}>Trạng thái</th>
                     <th style={{ textAlign: 'right', padding: '10px 10px', fontSize: 11.5 }}>Thao tác</th>
                   </tr>
@@ -305,13 +311,19 @@ export const InventoryBatchDrawer: FC<Props> = ({ isOpen, onClose, item }) => {
                 <tbody>
                   {filteredBatches.map((batch, idx) => {
                     const risk = getRiskMeta(batch.daysLeft);
+                    const batchReserved = idx === 0 ? item.committed : 0;
+                    const batchOnHand = batch.availableQty + batchReserved;
+                    const batchOnOrder = idx === 0 ? item.onOrder : 0;
                     return (
                       <tr key={batch.id} style={{ borderTop: '1px solid #f1f5f9' }}>
                         <td style={{ textAlign: 'center', padding: '10px 8px', color: '#64748b', fontSize: 12.5 }}>
                           {idx + 1}
                         </td>
-                        <td style={{ padding: '10px 10px', fontFamily: 'monospace', fontWeight: 700, fontSize: 12.5, color: '#0f766e' }}>
+                        <td style={{ padding: '10px 10px', fontFamily: 'monospace', fontWeight: 700, fontSize: 12.5, color: '#0f766e', whiteSpace: 'nowrap' }}>
                           {batch.batchCode}
+                        </td>
+                        <td style={{ textAlign: 'center', padding: '10px 8px', fontSize: 12.5, color: '#475569' }}>
+                          {item.unit}
                         </td>
                         <td style={{ textAlign: 'center', padding: '10px 8px', fontSize: 12.5, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>
                           {fmtDate(batch.mfgDate)}
@@ -328,8 +340,17 @@ export const InventoryBatchDrawer: FC<Props> = ({ isOpen, onClose, item }) => {
                         >
                           {fmtDate(batch.expiryDate)}
                         </td>
-                        <td style={{ textAlign: 'right', padding: '10px 10px', fontSize: 12.5, fontWeight: 700, color: '#0f766e', fontVariantNumeric: 'tabular-nums' }}>
-                          {fmt(batch.availableQty)} {item.unit}
+                        <td style={{ textAlign: 'right', padding: '10px 8px', fontSize: 12.5, fontWeight: 600, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                          {fmt(batchOnHand)}
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '10px 8px', fontSize: 12.5, fontWeight: 600, color: batchReserved > 0 ? '#c2410c' : '#94a3b8', fontVariantNumeric: 'tabular-nums' }}>
+                          {fmt(batchReserved)}
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '10px 8px', fontSize: 12.5, fontWeight: 700, color: '#0f766e', fontVariantNumeric: 'tabular-nums' }}>
+                          {fmt(batch.availableQty)}
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '10px 8px', fontSize: 12.5, fontWeight: 600, color: batchOnOrder > 0 ? '#2563eb' : '#94a3b8', fontVariantNumeric: 'tabular-nums' }}>
+                          {fmt(batchOnOrder)}
                         </td>
                         <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 600, color: risk.color, whiteSpace: 'nowrap' }}>
                           {risk.label}

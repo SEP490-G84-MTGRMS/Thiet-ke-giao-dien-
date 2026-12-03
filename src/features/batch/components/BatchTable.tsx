@@ -90,7 +90,7 @@ export const BatchTable: FC<BatchTableProps> = ({
   onWriteOffClick: _onWriteOffClick,
   onResetFilters,
 }) => {
-  const [sortField, setSortField] = useState<SortField | null>('sku');
+  const [sortField, setSortField] = useState<SortField | null>('expiryDate');
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
 
   const headerRef = useRef<HTMLDivElement>(null);
@@ -205,27 +205,21 @@ export const BatchTable: FC<BatchTableProps> = ({
   };
 
   const tableFitStyle: CSSProperties = {
-    // Giữ nhịp đọc ổn định ở màn hình nhỏ; màn hình rộng sẽ phân bổ theo colgroup.
-    minWidth: 1680,
+    minWidth: 960,
     width: '100%',
     tableLayout: 'fixed',
   };
 
   const tableColGroup = (
     <colgroup>
-      <col style={{ width: '7%' }} />
+      <col style={{ width: '18%' }} />
       <col style={{ width: '13%' }} />
       <col style={{ width: '10%' }} />
-      <col style={{ width: '7%' }} />
+      <col style={{ width: '10%' }} />
+      <col style={{ width: '14%' }} />
+      <col style={{ width: '12%' }} />
       <col style={{ width: '11%' }} />
-      <col style={{ width: '7%' }} />
-      <col style={{ width: '7%' }} />
-      <col style={{ width: '5%' }} />
-      <col style={{ width: '6%' }} />
-      <col style={{ width: '8%' }} />
-      <col style={{ width: '6%' }} />
-      <col style={{ width: '6%' }} />
-      <col style={{ width: '7%' }} />
+      <col style={{ width: '12%' }} />
     </colgroup>
   );
 
@@ -340,12 +334,7 @@ export const BatchTable: FC<BatchTableProps> = ({
           {tableColGroup}
           <thead>
             <tr>
-              <SortTh field="sku" label="Mã SKU" />
-              <SortTh field="productName" label="Tên sản phẩm" />
               <SortTh field="batchCode" label="Mã lô" />
-              <th style={thBaseStyle}>Vị trí kệ</th>
-              <th style={thBaseStyle}>Chi nhánh</th>
-              <th style={{ ...thBaseStyle, textAlign: 'center' }}>Ngày SX</th>
               <SortTh field="expiryDate" label="Hạn dùng" align="center" />
               <SortTh field="daysLeft" label="Còn (ngày)" align="right" />
               <th
@@ -378,7 +367,7 @@ export const BatchTable: FC<BatchTableProps> = ({
             {sortedBatches.length === 0 ? (
               <tr>
                 <td
-                  colSpan={13}
+                  colSpan={8}
                   style={{
                     padding: '48px 16px',
                     textAlign: 'center',
@@ -417,22 +406,6 @@ export const BatchTable: FC<BatchTableProps> = ({
                 return (
                   <tr key={row.id} className="so-list-row">
                     <td>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: '#0f766e',
-                          overflowWrap: 'anywhere',
-                          wordBreak: 'break-word',
-                          lineHeight: 1.35,
-                        }}
-                      >
-                        {row.sku}
-                      </span>
-                    </td>
-
-                    <td className="so-list-td--wrap">
                       <button
                         type="button"
                         onClick={() => onSelectBatch(row)}
@@ -445,50 +418,20 @@ export const BatchTable: FC<BatchTableProps> = ({
                         }}
                         title="Xem chi tiết lô"
                       >
-                        <div className="so-list-name" style={{ color: '#0f766e' }}>
-                          {row.productName}
-                        </div>
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-mono, monospace)',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            color: row.batchCode === '—' ? '#94a3b8' : '#0f766e',
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word',
+                            lineHeight: 1.35,
+                          }}
+                        >
+                          {row.batchCode}
+                        </span>
                       </button>
-                    </td>
-
-                    <td>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontSize: 11,
-                          fontWeight: 700,
-                          color: row.batchCode === '—' ? '#94a3b8' : '#0f172a',
-                          overflowWrap: 'anywhere',
-                          wordBreak: 'break-word',
-                          lineHeight: 1.35,
-                        }}
-                      >
-                        {row.batchCode}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: '#334155',
-                          overflowWrap: 'anywhere',
-                          wordBreak: 'break-word',
-                          lineHeight: 1.35,
-                        }}
-                      >
-                        {row.shelfLocation}
-                      </span>
-                    </td>
-
-                    <td style={{ color: '#475569', fontSize: 11, lineHeight: 1.35 }}>
-                      {row.branchName}
-                    </td>
-
-                    <td style={{ textAlign: 'center', fontWeight: 500, color: row.mfgDate === '—' ? '#94a3b8' : '#334155' }}>
-                      {row.mfgDate || '—'}
                     </td>
 
                     <td style={{ textAlign: 'center', fontWeight: 600, color: row.expiryDate === '—' ? '#94a3b8' : '#1e293b' }}>
