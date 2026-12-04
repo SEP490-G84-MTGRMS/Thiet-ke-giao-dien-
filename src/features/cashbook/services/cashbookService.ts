@@ -28,6 +28,10 @@ export interface BackendCashbookEntryResponse {
   isVoided?: boolean;
   description: string;
   occurredAtUtc: string;
+  category?: string;
+  counterpartyName?: string;
+  counterpartyType?: LedgerTransaction['counterpartyType'];
+  createdBy?: string;
   categoryCode?: string;
   financialNature?: string;
   taxTreatment?: LedgerTransaction['taxTreatment'];
@@ -185,11 +189,11 @@ function mapBackendEntryToLedgerTransaction(
     accountName: accountLabel,
     branchId: entry.branchId || 'ALL',
     transactionType: isAdjustment ? 'ADJUSTMENT' : isReceipt ? 'RECEIPT' : 'PAYMENT',
-    category: defaultCategory,
+    category: entry.category || defaultCategory,
     amount: isAdjustment && !isReceipt ? -Math.abs(Number(entry.amount)) : Math.abs(Number(entry.amount)),
     balanceAfter: Number(entry.balanceAfter),
-    counterpartyType: counterpartyType,
-    counterpartyName: entry.referenceCode || entry.sourceType,
+    counterpartyType: entry.counterpartyType || counterpartyType,
+    counterpartyName: entry.counterpartyName || entry.referenceCode || entry.sourceType,
     description: entry.description || '',
     referenceDocType,
     referenceDocId: entry.referenceCode || entry.sourceId || undefined,
@@ -205,7 +209,7 @@ function mapBackendEntryToLedgerTransaction(
     isCompensating,
     originalEntryId: isCompensating ? entry.sourceId || undefined : undefined,
     linkedTransactionId: isCompensating || isInternalTransfer ? entry.sourceId || undefined : undefined,
-    createdBy: 'Hệ thống',
+    createdBy: entry.createdBy || 'Hệ thống',
     createdAt: entry.occurredAtUtc,
   };
 }
@@ -260,6 +264,8 @@ export const cashbookService = {
     const queryParams: Record<string, unknown> = { page, pageSize };
     if (params.accountId && params.accountId !== 'ALL') queryParams.accountId = params.accountId;
     if (params.branchId && params.branchId !== 'ALL') queryParams.branchId = params.branchId;
+    if (params.fundType && params.fundType !== 'ALL') queryParams.fundType = params.fundType;
+    if (params.accountingMode && params.accountingMode !== 'ALL') queryParams.accountingMode = params.accountingMode;
     if (params.startDate) queryParams.fromDate = params.startDate + 'T00:00:00+07:00';
     if (params.endDate) queryParams.toDate = params.endDate + 'T23:59:59.999999+07:00';
     if (params.sourceType) queryParams.sourceType = params.sourceType;
@@ -294,6 +300,12 @@ export const cashbookService = {
     const res = await financeHttpClient.post<{ data: BackendCashbookEntryResponse }>(
       '/cashbook/receipts',
       {
+        entryCode: dto.entryCode,
+        occurredAtUtc: dto.occurredAtUtc,
+        performedBy: dto.performedBy,
+        bankPaymentMethod: dto.bankPaymentMethod,
+        counterpartyType: dto.counterpartyType,
+        counterpartyName: dto.counterpartyName,
         accountId: dto.accountId,
         amount: dto.amount,
         category: dto.category,
@@ -326,6 +338,7 @@ export const cashbookService = {
         '/cashbook/tax-payments',
         {
           sourceAccountId: dto.accountId,
+          occurredAtUtc: dto.occurredAtUtc,
           amount: dto.amount,
           beneficiaryName: dto.counterpartyName,
           paymentReference: dto.referenceDocId.trim(),
@@ -340,6 +353,12 @@ export const cashbookService = {
     const res = await financeHttpClient.post<{ data: BackendCashbookEntryResponse }>(
       '/cashbook/payments',
       {
+        entryCode: dto.entryCode,
+        occurredAtUtc: dto.occurredAtUtc,
+        performedBy: dto.performedBy,
+        bankPaymentMethod: dto.bankPaymentMethod,
+        counterpartyType: dto.counterpartyType,
+        counterpartyName: dto.counterpartyName,
         accountId: dto.accountId,
         amount: dto.amount,
         category: dto.category,
@@ -402,8 +421,15 @@ export const cashbookService = {
     };
   },
 
-  async getSummaryKPI(branchId?: string): Promise<CashbookSummaryKPI> {
-    const params = branchId && branchId !== 'ALL' ? { branchId } : {};
+  async getSummaryKPI(
+    branchId?: string,
+    options?: { fundType?: 'ALL' | 'CASH' | 'BANK'; startDate?: string; endDate?: string }
+  ): Promise<CashbookSummaryKPI> {
+    const params: Record<string, unknown> = {};
+    if (branchId && branchId !== 'ALL') params.branchId = branchId;
+    if (options?.fundType && options.fundType !== 'ALL') params.fundType = options.fundType;
+    if (options?.startDate) params.fromDate = options.startDate + 'T00:00:00+07:00';
+    if (options?.endDate) params.toDate = options.endDate + 'T23:59:59.999999+07:00';
     const res = await financeHttpClient.get<{ data: BackendCashbookSummaryResponse }>('/cashbook/summary', { params });
     const summary = res.data.data;
     return {

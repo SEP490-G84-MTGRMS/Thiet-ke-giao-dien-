@@ -112,11 +112,27 @@ register('GET', '/cashbook/entries', ({ queryObject }) => {
   const status = queryObject.status ? String(queryObject.status).toUpperCase() : '';
   const keyword = queryObject.keyword ? String(queryObject.keyword).trim().toLowerCase() : '';
   const counterparty = queryObject.counterparty ? String(queryObject.counterparty).trim().toLowerCase() : '';
+  const fundType = queryObject.fundType ? String(queryObject.fundType).toUpperCase() : 'ALL';
+  const accountingMode = queryObject.accountingMode ? String(queryObject.accountingMode).toUpperCase() : 'ALL';
 
   let entries = [...list<any>('cashbookTransactions')];
 
   if (accountId && accountId !== 'ALL') {
     entries = entries.filter((e) => e.accountId === accountId);
+  }
+  if (fundType === 'CASH') {
+    entries = entries.filter((e) => e.accountType === 'Till' || e.accountType === 'Safe');
+  } else if (fundType === 'BANK') {
+    entries = entries.filter((e) => e.accountType === 'Bank');
+  }
+  if (accountingMode === 'INCLUDED') {
+    entries = entries.filter(
+      (e) => e.taxTreatment === 'TaxableRevenue' || e.taxTreatment === 'DeductibleExpense'
+    );
+  } else if (accountingMode === 'EXCLUDED') {
+    entries = entries.filter(
+      (e) => e.taxTreatment !== 'TaxableRevenue' && e.taxTreatment !== 'DeductibleExpense'
+    );
   }
   if (branchId && branchId !== 'ALL') {
     entries = entries.filter((e) => e.branchId === branchId);
@@ -173,6 +189,9 @@ register('GET', '/cashbook/entries', ({ queryObject }) => {
 });
 
 register('POST', '/cashbook/receipts', ({ body }) => {
+  const when = new Date(body?.occurredAtUtc ?? Date.now());
+  if (!Number.isFinite(when.getTime())) return fail(400, 'Thời gian lập phiếu không hợp lệ.', 'INVALID_DATE');
+  const collector = find<any>('users', localStorage.getItem('mtgrms_demo_session') || '');
   const amount = Number(body?.amount || 0);
   if (amount <= 0) {
     return fail(400, 'Số tiền thu phải lớn hơn 0.', 'INVALID_AMOUNT');
@@ -191,7 +210,9 @@ register('POST', '/cashbook/receipts', ({ body }) => {
     hasTransactions: true,
   });
 
-  const entryCode = makeCode('PT');
+  const entryCode = body?.entryCode && String(body.entryCode).trim()
+    ? String(body.entryCode).trim()
+    : makeCode('PT');
   const entry = insert('cashbookTransactions', {
     id: `cb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     entryCode,
@@ -201,13 +222,18 @@ register('POST', '/cashbook/receipts', ({ body }) => {
     entryType: 'RECEIPT',
     amount,
     balanceAfter: nextBalance,
-    sourceType: 'MANUAL',
+    sourceType: body?.categoryCode === 'INTERNAL_TRANSFER' ? 'INTERNAL_TRANSFER' : 'MANUAL',
     sourceId: null,
     referenceCode: body?.referenceCode || entryCode,
     auditHash: makeHash(`${entryCode}-${amount}-${Date.now()}`),
     isVoided: false,
     description: body?.description || body?.category || 'Phiếu thu thủ công',
-    occurredAtUtc: new Date().toISOString(),
+    occurredAtUtc: when.toISOString(),
+    category: body?.category,
+    counterpartyName: body?.counterpartyName,
+    counterpartyType: body?.counterpartyType,
+    createdBy: body?.performedBy || collector?.fullName,
+    bankPaymentMethod: body?.bankPaymentMethod || null,
     categoryCode: body?.categoryCode || 'OTHER_INCOME',
     financialNature: 'OtherIncome',
     taxTreatment: body?.taxTreatment || 'ReviewRequired',
@@ -219,6 +245,9 @@ register('POST', '/cashbook/receipts', ({ body }) => {
 });
 
 register('POST', '/cashbook/payments', ({ body }) => {
+  const when = new Date(body?.occurredAtUtc ?? Date.now());
+  if (!Number.isFinite(when.getTime())) return fail(400, 'Thời gian lập phiếu không hợp lệ.', 'INVALID_DATE');
+  const issuer = find<any>('users', localStorage.getItem('mtgrms_demo_session') || '');
   const amount = Number(body?.amount || 0);
   if (amount <= 0) {
     return fail(400, 'Số tiền chi phải lớn hơn 0.', 'INVALID_AMOUNT');
@@ -244,7 +273,9 @@ register('POST', '/cashbook/payments', ({ body }) => {
     hasTransactions: true,
   });
 
-  const entryCode = makeCode('PC');
+  const entryCode = body?.entryCode && String(body.entryCode).trim()
+    ? String(body.entryCode).trim()
+    : makeCode('PC');
   const entry = insert('cashbookTransactions', {
     id: `cb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     entryCode,
@@ -254,13 +285,18 @@ register('POST', '/cashbook/payments', ({ body }) => {
     entryType: 'PAYMENT',
     amount,
     balanceAfter: nextBalance,
-    sourceType: 'MANUAL',
+    sourceType: body?.categoryCode === 'INTERNAL_TRANSFER' ? 'INTERNAL_TRANSFER' : 'MANUAL',
     sourceId: null,
     referenceCode: body?.referenceCode || entryCode,
     auditHash: makeHash(`${entryCode}-${amount}-${Date.now()}`),
     isVoided: false,
     description: body?.description || body?.category || 'Phiếu chi thủ công',
-    occurredAtUtc: new Date().toISOString(),
+    occurredAtUtc: when.toISOString(),
+    category: body?.category,
+    counterpartyName: body?.counterpartyName,
+    counterpartyType: body?.counterpartyType,
+    createdBy: body?.performedBy || issuer?.fullName,
+    bankPaymentMethod: body?.bankPaymentMethod || null,
     categoryCode: body?.categoryCode || 'OTHER_PAYMENT',
     financialNature: 'OperatingExpense',
     taxTreatment: body?.taxTreatment || 'ReviewRequired',
@@ -272,6 +308,9 @@ register('POST', '/cashbook/payments', ({ body }) => {
 });
 
 register('POST', '/cashbook/tax-payments', ({ body }) => {
+  const when = new Date(body?.occurredAtUtc ?? Date.now());
+  if (!Number.isFinite(when.getTime())) return fail(400, 'Thời gian lập phiếu không hợp lệ.', 'INVALID_DATE');
+  const issuer = find<any>('users', localStorage.getItem('mtgrms_demo_session') || '');
   const amount = Number(body?.amount || 0);
   if (amount <= 0) {
     return fail(400, 'Số tiền nộp thuế phải lớn hơn 0.', 'INVALID_AMOUNT');
@@ -311,7 +350,10 @@ register('POST', '/cashbook/tax-payments', ({ body }) => {
     description:
       body?.note ||
       `Nộp thuế vào ${body?.beneficiaryName || 'Kho bạc Nhà nước'} (${String(body.paymentReference).trim()})`,
-    occurredAtUtc: new Date().toISOString(),
+    occurredAtUtc: when.toISOString(),
+    counterpartyName: body?.beneficiaryName,
+    counterpartyType: 'TAX_AUTHORITY',
+    createdBy: issuer?.fullName,
     categoryCode: 'TAX_PAYMENT',
     financialNature: 'TaxPayment',
     taxTreatment: 'TaxPayment',
@@ -472,12 +514,22 @@ register('POST', '/cashbook/transfers', ({ body }) => {
 
 register('GET', '/cashbook/summary', ({ queryObject }) => {
   const branchId = queryObject.branchId;
+  const fundType = queryObject.fundType ? String(queryObject.fundType).toUpperCase() : 'ALL';
+  const fromMs = parseDateMs(queryObject.fromDate);
+  const toMs = parseDateMs(queryObject.toDate);
   let accounts = list<any>('financeAccounts').filter((a) => a.isActive);
   let entries = list<any>('cashbookTransactions');
 
   if (branchId && branchId !== 'ALL') {
     accounts = accounts.filter((a) => a.branchId === branchId);
     entries = entries.filter((e) => e.branchId === branchId);
+  }
+  if (fundType === 'CASH') {
+    accounts = accounts.filter((a) => a.accountType === 'Till' || a.accountType === 'Safe');
+    entries = entries.filter((e) => e.accountType === 'Till' || e.accountType === 'Safe');
+  } else if (fundType === 'BANK') {
+    accounts = accounts.filter((a) => a.accountType === 'Bank');
+    entries = entries.filter((e) => e.accountType === 'Bank');
   }
 
   const totalCashInDrawers = accounts
@@ -489,17 +541,41 @@ register('GET', '/cashbook/summary', ({ queryObject }) => {
   const totalBankDeposits = accounts
     .filter((a) => a.accountType === 'Bank')
     .reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
-  const totalClosingBalance = totalCashInDrawers + totalSafeDepositBalance + totalBankDeposits;
+  const currentFundClosing = totalCashInDrawers + totalSafeDepositBalance + totalBankDeposits;
 
-  const activeEntries = entries.filter(
-    (e) => !e.isVoided && e.sourceType !== 'COMPENSATING' && e.sourceType !== 'EXPENSE_REVERSAL'
-  );
-  const totalReceipts = activeEntries
+  const isInternal = (e: any) =>
+    e.sourceType === 'CASH_DROP' || e.sourceType === 'INTERNAL_TRANSFER' || e.sourceType === 'BANK_DEPOSIT';
+  const isActive = (e: any) =>
+    !e.isVoided && e.sourceType !== 'COMPENSATING' && e.sourceType !== 'EXPENSE_REVERSAL';
+
+  const periodEntries = entries.filter((e) => {
+    if (!isActive(e)) return false;
+    if (fundType === 'ALL' && isInternal(e)) return false;
+    const ms = new Date(e.occurredAtUtc).getTime();
+    if (fromMs !== null && ms < fromMs) return false;
+    if (toMs !== null && ms > toMs) return false;
+    return true;
+  });
+
+  const afterPeriodNet =
+    toMs !== null
+      ? entries
+          .filter((e) => isActive(e) && new Date(e.occurredAtUtc).getTime() > toMs)
+          .reduce(
+            (sum, e) =>
+              sum + (String(e.entryType).toUpperCase() === 'RECEIPT' ? Number(e.amount || 0) : -Number(e.amount || 0)),
+            0
+          )
+      : 0;
+
+  const totalReceipts = periodEntries
     .filter((e) => String(e.entryType).toUpperCase() === 'RECEIPT')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-  const totalPayments = activeEntries
+  const totalPayments = periodEntries
     .filter((e) => String(e.entryType).toUpperCase() === 'PAYMENT')
     .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+
+  const totalClosingBalance = Math.max(0, currentFundClosing - afterPeriodNet);
   const totalOpeningBalance = Math.max(0, totalClosingBalance - totalReceipts + totalPayments);
 
   return ok({
@@ -511,6 +587,165 @@ register('GET', '/cashbook/summary', ({ queryObject }) => {
     totalBankDeposits,
     totalSafeDepositBalance,
   });
+});
+
+// ============================================================================
+// 1B. LIGHT E-INVOICE & TAXPAYER PROFILE ENDPOINTS (/tax/einvoices, /tax/profile)
+// ============================================================================
+
+register('GET', '/tax/profile', () => {
+  const profiles = list<any>('taxpayerProfiles');
+  return ok(profiles[0] || null);
+});
+
+register('PUT', '/tax/profile', ({ body }) => {
+  const profiles = list<any>('taxpayerProfiles');
+  const current = profiles[0];
+  if (current) {
+    const updated = update<any>('taxpayerProfiles', current.id, {
+      taxpayerName: body?.taxpayerName ?? current.taxpayerName,
+      taxCode: body?.taxCode ?? current.taxCode,
+      businessLocation: body?.businessLocation ?? current.businessLocation,
+      phoneNumber: body?.phoneNumber ?? current.phoneNumber,
+      taxAuthorityName: body?.taxAuthorityName ?? current.taxAuthorityName,
+      householdGroup: Number(body?.householdGroup ?? current.householdGroup),
+      businessSectorName: body?.businessSectorName ?? current.businessSectorName,
+      defaultInvoiceSymbol: body?.defaultInvoiceSymbol ?? current.defaultInvoiceSymbol,
+      signerName: body?.signerName ?? current.signerName,
+    });
+    saveDb();
+    return ok(updated, 'Đã cập nhật thông tin hồ sơ thuế.');
+  }
+  const created = insert('taxpayerProfiles', { id: 'tax-profile-default', ...body });
+  saveDb();
+  return ok(created, 'Đã lưu thông tin hồ sơ thuế.');
+});
+
+register('GET', '/tax/einvoices', ({ queryObject }) => {
+  const status = queryObject.status ? String(queryObject.status) : 'ALL';
+  const keyword = queryObject.keyword ? String(queryObject.keyword).trim().toLowerCase() : '';
+  const branchId = queryObject.branchId;
+  let items = [...list<any>('eInvoiceRecords')];
+
+  if (branchId && branchId !== 'ALL') {
+    items = items.filter((i) => i.branchId === branchId);
+  }
+  if (status && status !== 'ALL') {
+    if (status === 'AdjustedOrReplaced') {
+      items = items.filter((i) => i.nature === 'Adjusted' || i.nature === 'Replaced');
+    } else {
+      items = items.filter((i) => i.status === status);
+    }
+  }
+  if (keyword) {
+    items = items.filter(
+      (i) =>
+        String(i.orderCode || '').toLowerCase().includes(keyword) ||
+        String(i.invoiceNumber || '').toLowerCase().includes(keyword) ||
+        String(i.invoiceSymbol || '').toLowerCase().includes(keyword) ||
+        String(i.customerName || '').toLowerCase().includes(keyword)
+    );
+  }
+
+  items.sort((a, b) => String(b.orderDate || '').localeCompare(String(a.orderDate || '')));
+  return ok(items);
+});
+
+register('POST', '/tax/einvoices', ({ body }) => {
+  const newId = `einv-adj-${Date.now()}`;
+  const record = insert<any>('eInvoiceRecords', {
+    id: newId,
+    orderCode: String(body?.orderCode || `DC-${String(Date.now()).slice(-6)}`),
+    orderDate: String(body?.invoiceDate || body?.orderDate || new Date().toISOString().slice(0, 10)),
+    branchId: String(body?.branchId || 'b1000000-0000-4000-8000-000000000001'),
+    branchName: String(body?.branchName || 'Chi nhánh Quận 1 (Trung tâm)'),
+    customerName: String(body?.customerName || 'Khách lẻ tại quầy'),
+    customerTaxCode: String(body?.customerTaxCode || ''),
+    paymentMethod: String(body?.paymentMethod || 'Chuyển khoản'),
+    amount: Number(body?.amount || 0),
+    vatTaxable: body?.vatTaxable !== false,
+    vatRate: body?.vatTaxable === false ? 0 : 1.0,
+    pitRate: 0.5,
+    invoiceSymbol: String(body?.invoiceSymbol || ''),
+    invoiceNumber: String(body?.invoiceNumber || ''),
+    invoiceDate: String(body?.invoiceDate || new Date().toISOString().slice(0, 10)),
+    taxAuthorityCode: String(body?.taxAuthorityCode || ''),
+    nature: body?.nature === 'Replaced' ? 'Replaced' : body?.nature === 'Adjusted' ? 'Adjusted' : 'Original',
+    relatedInvoiceId: String(body?.relatedInvoiceId || ''),
+    relatedInvoiceSymbol: String(body?.relatedInvoiceSymbol || ''),
+    relatedInvoiceNumber: String(body?.relatedInvoiceNumber || ''),
+    relatedInvoiceDate: String(body?.relatedInvoiceDate || ''),
+    relatedInvoiceAmount: Number(body?.relatedInvoiceAmount || 0),
+    declaredYear: body?.declaredYear ?? null,
+    declaredQuarter: body?.declaredQuarter ?? null,
+    adjustmentReason: String(body?.adjustmentReason || ''),
+    status: String(body?.status || 'Issued'),
+    submissionStatus: String(body?.submissionStatus || 'Drafted'),
+    excludeReason: '',
+  });
+  saveDb();
+  return ok(record, 'Đã tạo bản ghi hóa đơn điện tử.');
+});
+
+register('PUT', '/tax/einvoices/:id', ({ params, body }) => {
+  const existing = find<any>('eInvoiceRecords', params.id);
+  if (!existing) {
+    return fail(404, 'Không tìm thấy bản ghi hóa đơn.', 'EINVOICE_NOT_FOUND');
+  }
+  const updated = update<any>('eInvoiceRecords', existing.id, {
+    customerName: body?.customerName ?? existing.customerName,
+    customerTaxCode: body?.customerTaxCode ?? existing.customerTaxCode,
+    invoiceSymbol: body?.invoiceSymbol ?? existing.invoiceSymbol,
+    invoiceNumber: body?.invoiceNumber ?? existing.invoiceNumber,
+    invoiceDate: body?.invoiceDate ?? existing.invoiceDate,
+    taxAuthorityCode: body?.taxAuthorityCode ?? existing.taxAuthorityCode,
+    nature: body?.nature ?? existing.nature,
+    relatedInvoiceId: body?.relatedInvoiceId ?? existing.relatedInvoiceId,
+    relatedInvoiceNumber: body?.relatedInvoiceNumber ?? existing.relatedInvoiceNumber,
+    relatedInvoiceSymbol: body?.relatedInvoiceSymbol ?? existing.relatedInvoiceSymbol,
+    relatedInvoiceDate: body?.relatedInvoiceDate ?? existing.relatedInvoiceDate,
+    relatedInvoiceAmount: body?.relatedInvoiceAmount ?? existing.relatedInvoiceAmount,
+    declaredYear: body && 'declaredYear' in body ? body.declaredYear : existing.declaredYear,
+    declaredQuarter: body && 'declaredQuarter' in body ? body.declaredQuarter : existing.declaredQuarter,
+    adjustmentReason: body?.adjustmentReason ?? existing.adjustmentReason,
+    vatTaxable: body && 'vatTaxable' in body ? body.vatTaxable : existing.vatTaxable,
+    status: body?.status ?? existing.status,
+    submissionStatus: body?.submissionStatus ?? existing.submissionStatus,
+    excludeReason: body?.excludeReason ?? existing.excludeReason,
+  });
+  saveDb();
+  return ok(updated, 'Đã cập nhật thông tin hóa đơn điện tử.');
+});
+
+register('POST', '/tax/einvoices/bulk-attach', ({ body }) => {
+  const ids: string[] = Array.isArray(body?.ids) ? body.ids : [];
+  const symbol = String(body?.invoiceSymbol || '').trim();
+  const startNumber = Number(body?.startNumber || 1);
+  const invoiceDate = String(body?.invoiceDate || new Date().toISOString().slice(0, 10));
+
+  if (ids.length === 0 || !symbol) {
+    return fail(400, 'Vui lòng chọn ít nhất 1 đơn hàng và nhập ký hiệu hóa đơn.', 'INVALID_BULK_ATTACH');
+  }
+
+  const updatedItems: any[] = [];
+  ids.forEach((id, index) => {
+    const existing = find<any>('eInvoiceRecords', id);
+    if (!existing) return;
+    const seqNumber = String(startNumber + index).padStart(8, '0');
+    const updated = update<any>('eInvoiceRecords', id, {
+      invoiceSymbol: symbol,
+      invoiceNumber: seqNumber,
+      invoiceDate,
+      status: 'Issued',
+      submissionStatus: 'Drafted',
+      nature: existing.nature || 'Original',
+      excludeReason: '',
+    });
+    if (updated) updatedItems.push(updated);
+  });
+
+  saveDb();
+  return ok(updatedItems, `Đã lập số hóa đơn điện tử cho ${updatedItems.length} đơn hàng.`);
 });
 
 register('GET', '/cashbook/triage/pending', ({ queryObject }) => {
@@ -2100,10 +2335,84 @@ register('GET', '/store-owner/dashboard', ({ queryObject }) => {
   }
 
   const netRevenue = trend.reduce((s, t) => s + t.revenue, 0);
+  const discountAmount = Math.round(netRevenue * 0.028);
+  const returnAmount = Math.round(netRevenue * 0.012);
+  const revenueDeductions = discountAmount + returnAmount;
+  const grossSales = netRevenue + revenueDeductions;
   const cogsTotal = trend.reduce((s, t) => s + (t.cogs || 0), 0);
   const grossProfit = netRevenue - cogsTotal;
-  const operatingExpenses = Math.round(netRevenue * 0.132);
-  const netProfit = grossProfit - operatingExpenses;
+
+  // Pull LIVE operating expenses & other income from Cashbook entries marked "Hạch toán KQKD"
+  const fromMs = fromDate.getTime();
+  const toMs = toDate.getTime();
+  const scopedCashEntries = list<any>('cashbookTransactions').filter((e) => {
+    if (e.isVoided || e.sourceType === 'COMPENSATING' || e.sourceType === 'EXPENSE_REVERSAL') return false;
+    if (branchId && e.branchId && e.branchId !== branchId) return false;
+    const ms = new Date(e.occurredAtUtc).getTime();
+    return Number.isFinite(ms) && ms >= fromMs && ms <= toMs;
+  });
+
+  const expenseMap = new Map<string, number>();
+  for (const e of scopedCashEntries) {
+    if (
+      String(e.entryType).toUpperCase() === 'PAYMENT' &&
+      e.taxTreatment === 'DeductibleExpense' &&
+      e.sourceType !== 'SUPPLIER_PAYMENT' &&
+      e.sourceType !== 'AP_PAYMENT'
+    ) {
+      const label =
+        e.category ||
+        (e.description?.includes('điện')
+          ? 'Chi phí điện'
+          : e.description?.includes('mặt bằng')
+          ? 'Chi phí thuê mặt bằng'
+          : e.sourceType === 'SHIFT_EXPENSE'
+          ? 'Chi phí vật tư, bao bì'
+          : 'Chi phí khác');
+      expenseMap.set(label, (expenseMap.get(label) || 0) + Number(e.amount || 0));
+    }
+  }
+
+  let expenseBreakdown = Array.from(expenseMap.entries())
+    .map(([label, amount]) => ({ label, amount: Math.round(amount) }))
+    .sort((a, b) => b.amount - a.amount);
+
+  if (expenseBreakdown.length === 0) {
+    const fallbackExp = Math.round(netRevenue * 0.115);
+    expenseBreakdown = [
+      { label: 'Chi phí thuê mặt bằng', amount: Math.round(fallbackExp * 0.55) },
+      { label: 'Chi phí điện, nước', amount: Math.round(fallbackExp * 0.25) },
+      { label: 'Chi phí vật tư, khác', amount: fallbackExp - Math.round(fallbackExp * 0.8) },
+    ].filter((x) => x.amount > 0);
+  }
+
+  const operatingExpenses = expenseBreakdown.reduce((s, item) => s + item.amount, 0);
+
+  const otherIncome = scopedCashEntries
+    .filter(
+      (e) =>
+        String(e.entryType).toUpperCase() === 'RECEIPT' &&
+        e.sourceType === 'MANUAL' &&
+        e.taxTreatment === 'TaxableRevenue'
+    )
+    .reduce((s, e) => s + Number(e.amount || 0), 0);
+
+  const netProfit = grossProfit - operatingExpenses + otherIncome;
+
+  const activeAccounts = list<any>('financeAccounts').filter(
+    (a) => a.isActive && (!branchId || !a.branchId || a.branchId === branchId)
+  );
+  const tillBalance = activeAccounts
+    .filter((a) => a.accountType === 'Till')
+    .reduce((s, a) => s + Number(a.currentBalance || 0), 0);
+  const safeBalance = activeAccounts
+    .filter((a) => a.accountType === 'Safe')
+    .reduce((s, a) => s + Number(a.currentBalance || 0), 0);
+  const cashBalance = tillBalance + safeBalance;
+  const bankBalance = activeAccounts
+    .filter((a) => a.accountType === 'Bank')
+    .reduce((s, a) => s + Number(a.currentBalance || 0), 0);
+  const totalFundBalance = cashBalance + bankBalance;
 
   const avgOrder = 195_000;
   const totalOrders = Math.max(1, Math.round(netRevenue / avgOrder));
@@ -2187,26 +2496,7 @@ register('GET', '/store-owner/dashboard', ({ queryObject }) => {
           .reduce((s, po) => s + Number(po.totalAmount || po.grandTotal || 0), 0)
       : Math.round(28_500_000 * scale * Math.max(1, periodDays * 0.4));
 
-  const suspiciousExpCount = list<any>('serviceExpenses').filter(
-    (e) => Boolean(e.isFlaggedAsSuspiciousSplit) && e.status !== 'Paid' && e.status !== 'Cancelled'
-  ).length;
-  const pendingTriageCount = list<any>('cashbookTriageItems').filter((t) => !t.resolved).length;
-
   const tasks: Array<{ title: string; code: string; actionUrl: string }> = [];
-  if (suspiciousExpCount > 0) {
-    tasks.push({
-      title: `${suspiciousExpCount} phiếu chi cần duyệt / rà soát chứng từ`,
-      code: 'CHI PHÍ',
-      actionUrl: '/store-owner/expenses',
-    });
-  }
-  if (pendingTriageCount > 0) {
-    tasks.push({
-      title: `${pendingTriageCount} giao dịch sổ quỹ chưa phân loại`,
-      code: 'SỔ QUỸ',
-      actionUrl: '/store-owner/cashbook',
-    });
-  }
   if (expiringBatches.length > 0) {
     tasks.push({
       title: `${expiringBatches.length} lô hàng cận hạn sử dụng (FEFO ≤ 15 ngày)`,
@@ -2233,9 +2523,22 @@ register('GET', '/store-owner/dashboard', ({ queryObject }) => {
       topProducts,
     },
     finance: {
+      grossSales,
+      discountAmount,
+      returnAmount,
+      revenueDeductions,
+      netRevenue,
+      cogs: cogsTotal,
       grossProfit,
       operatingExpenses,
+      expenseBreakdown,
+      otherIncome,
       netProfit,
+      cashBalance,
+      tillBalance,
+      safeBalance,
+      bankBalance,
+      totalFundBalance,
       cogsSource: 'ACTUAL',
       cogsWarningNotice: null,
     },

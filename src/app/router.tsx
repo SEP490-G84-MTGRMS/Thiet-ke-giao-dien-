@@ -34,9 +34,6 @@ import {
   StocktakeDetailPage,
 } from '../features/stocktake';
 
-// 3. Service Expenses Feature (FE-07)
-import { ServiceExpensesPage } from '../features/service-expenses/pages/ServiceExpensesPage';
-
 // 4. Customer CRM Feature (FE-08)
 import { CustomerManagementPage } from '../features/customer-crm';
 
@@ -86,10 +83,9 @@ import { TenantDetailPage } from '../pages/admin/TenantDetailPage';
 import { AuditLogPage } from '../pages/admin/AuditLogPage';
 import { LoginPage, RegisterPage, ForgotPasswordPage } from '../pages/auth';
 
-// 11. Accounting & Finance Features: Overview, P&L, Cashbook & Tax Snapshots
+// 11. Accounting & Finance Features: Cashbook & Tax Snapshots (P&L merged into Dashboard)
 import { CashbookPage } from '../features/cashbook';
 import { TaxSnapshotPage } from '../features/tax-snapshot';
-import { FinanceOverviewPage } from '../features/finance/pages/FinanceOverviewPage';
 import { StoreSettingsHubPage } from '../pages/store/StoreSettingsHubPage';
 import { StaffManagementGate } from '../pages/store/components/StaffManagementGate';
 import { AccountManagementPage } from '../pages/store/AccountManagementPage';
@@ -489,7 +485,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'expenses',
-        element: <ServiceExpensesPage />,
+        element: <Navigate to="/store-owner/cashbook" replace />,
       },
       {
         path: 'customers',
@@ -497,19 +493,15 @@ export const router = createBrowserRouter([
       },
       {
         path: 'reports/pnl',
-        element: <Navigate to="/store-owner/finance?tab=pnl" replace />,
+        element: <Navigate to="/store-owner/dashboard#pnl" replace />,
       },
       {
         path: 'pnl',
-        element: <Navigate to="/store-owner/finance?tab=pnl" replace />,
+        element: <Navigate to="/store-owner/dashboard#pnl" replace />,
       },
       {
         path: 'finance',
-        element: (
-          <ProtectedRoute allowedRoles={['STORE_OWNER']}>
-            <FinanceOverviewPage />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/store-owner/dashboard#pnl" replace />,
       },
       {
         path: 'finance/cashbook',
@@ -517,7 +509,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'finance/*',
-        element: <Navigate to="/store-owner/finance" replace />,
+        element: <Navigate to="/store-owner/dashboard#pnl" replace />,
       },
       {
         path: 'cashbook',
@@ -693,7 +685,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'expenses',
-        element: <Navigate to="/store-owner/expenses" replace />,
+        element: <Navigate to="/store-owner/cashbook" replace />,
       },
       {
         path: 'customers',
@@ -1025,14 +1017,14 @@ export const router = createBrowserRouter([
     ],
   },
 
-  // Expenses Shortcut (FE-07)
+  // Expenses Shortcut (merged into Cashbook)
   {
     path: '/expenses',
-    element: <Navigate to="/store-owner/expenses" replace />,
+    element: <Navigate to="/store-owner/cashbook" replace />,
   },
   {
     path: '/expenses/*',
-    element: <Navigate to="/store-owner/expenses" replace />,
+    element: <Navigate to="/store-owner/cashbook" replace />,
   },
 
   // Tax Snapshots Shortcut - Household Tax Books
@@ -1054,7 +1046,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/pnl',
-    element: <Navigate to="/store-owner/finance?tab=pnl" replace />,
+    element: <Navigate to="/store-owner/dashboard#pnl" replace />,
   },
 
   // Cashbook Shortcut - Cash & Bank Ledger

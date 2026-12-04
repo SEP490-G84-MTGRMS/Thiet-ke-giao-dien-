@@ -1,7 +1,7 @@
 import { buildCoreSeed } from './seed/core';
 
 const STORAGE_KEY = 'mtgrms_demo_db_v2';
-const CURRENT_SEED_VERSION = 3;
+const CURRENT_SEED_VERSION = 6;
 
 export type DemoDb = Record<string, any[]> & {
   _meta?: {

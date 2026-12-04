@@ -175,10 +175,6 @@ const NAV_GROUPS: NavGroup[] = [
         items: [
           { label: "Sổ quỹ", to: "/store-owner/cashbook" },
           {
-            label: "Chi phí vận hành",
-            to: "/store-owner/expenses",
-          },
-          {
             label: "Khách hàng & Nợ khách",
             to: "/store-owner/customers",
           },
@@ -187,10 +183,6 @@ const NAV_GROUPS: NavGroup[] = [
       {
         title: "Báo cáo",
         items: [
-          {
-            label: "Tổng quan tài chính & lãi lỗ",
-            to: "/store-owner/finance",
-          },
           { label: "Thuế & sổ sách", to: "/store-owner/tax-snapshots" },
         ],
       },
@@ -305,7 +297,6 @@ const NAV_PATH_EXCLUSIONS: Record<
     excludedParams: ["view"],
   },
   "/store-owner/suppliers/products": { excludedParams: ["view"] },
-  "/store-owner/expenses": { excludedParams: ["view", "tab"] },
   "/store-owner/employees": {
     excludedSegments: ["/schedule", "/shifts", "/attendance", "/payroll"],
     excludedParams: ["view"],

@@ -93,9 +93,14 @@ export interface LedgerTransaction {
   voidReason?: string;
 }
 
+export type CashFundTab = 'ALL' | 'CASH' | 'BANK';
+export type CashbookAccountingMode = 'ALL' | 'INCLUDED' | 'EXCLUDED';
+
 export interface CashbookFilterParams {
   branchId?: string;
   accountId?: string;
+  fundType?: CashFundTab;
+  accountingMode?: CashbookAccountingMode;
   transactionType?: TransactionType | 'ALL';
   sourceType?: string;
   datePeriod?: 'today' | 'last_7_days' | 'this_month' | 'last_month' | 'custom' | 'all';
@@ -107,6 +112,10 @@ export interface CashbookFilterParams {
 }
 
 export interface CreateReceiptDTO {
+  entryCode?: string;
+  occurredAtUtc?: string;
+  performedBy?: string;
+  bankPaymentMethod?: 'TRANSFER' | 'CARD';
   accountId: string;
   amount: number;
   category: string;
@@ -123,6 +132,10 @@ export interface CreateReceiptDTO {
 }
 
 export interface CreatePaymentDTO {
+  entryCode?: string;
+  occurredAtUtc?: string;
+  performedBy?: string;
+  bankPaymentMethod?: 'TRANSFER' | 'CARD';
   accountId: string;
   amount: number;
   category: string;

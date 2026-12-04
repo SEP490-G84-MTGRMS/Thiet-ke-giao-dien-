@@ -9,6 +9,11 @@ export interface DashboardTopProduct { productId: string; productName: string; q
 export interface DashboardStockItem { productId: string; branchId: string; productName: string; branchName: string; availableQty: number; minStock: number; unit: string }
 export interface DashboardExpiryItem { productId: string; branchId: string; productName: string; branchName: string; batchCode: string | null; expiryDate: string; quantityOnHand: number }
 
+export interface DashboardExpenseLine {
+  label: string;
+  amount: number;
+}
+
 export interface StoreOwnerDashboardData {
   scope: DashboardScope;
   branches: DashboardBranch[];
@@ -21,9 +26,22 @@ export interface StoreOwnerDashboardData {
     topProducts: DashboardTopProduct[];
   };
   finance: {
+    grossSales: number;
+    discountAmount: number;
+    returnAmount: number;
+    revenueDeductions: number;
+    netRevenue: number;
+    cogs: number;
     grossProfit: number;
     operatingExpenses: number;
+    expenseBreakdown: DashboardExpenseLine[];
+    otherIncome: number;
     netProfit: number;
+    cashBalance: number;
+    tillBalance: number;
+    safeBalance: number;
+    bankBalance: number;
+    totalFundBalance: number;
     cogsSource: string;
     cogsWarningNotice: string | null;
   };
