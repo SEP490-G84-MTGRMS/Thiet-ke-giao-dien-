@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Pencil, Loader2 } from 'lucide-react';
-import type { Employee } from '../../types';
-import { employeeApi } from '../../api/employeeApi';
-import { CreateUserModal } from './CreateUserModal';
+import type { Employee } from '../../../types';
+import { employeeApi } from '../../../api/employeeApi';
+import { CreateUserModal } from '../identity-account/CreateUserModal';
 
 interface EmployeeDetailModalProps {
   isOpen: boolean;

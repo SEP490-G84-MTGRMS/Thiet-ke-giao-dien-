@@ -24,7 +24,7 @@ import type {
   Branch,
 } from '../types';
 import { AddScheduleModal } from '../components/work-schedule/AddScheduleModal';
-import { EmployeeDetailModal } from '../components/employee-list/EmployeeDetailModal';
+import { EmployeeDetailModal } from '../components/employee-list/detail/EmployeeDetailModal';
 import { ShiftConfigModal } from '../components/shift-config/ShiftConfigModal';
 import {
   ScheduleScopeConfirmModal,

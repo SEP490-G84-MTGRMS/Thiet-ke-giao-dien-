@@ -1,11 +1,6 @@
 // Barrel re-export index for employee components categorized by page
 // 1. EmployeeListPage components
-export * from './employee-list/EmployeeFormModal';
-export * from './employee-list/EmployeeDetailModal';
-export * from './employee-list/CreateUserModal';
-export * from './employee-list/CreateAllowanceModal';
-export * from './employee-list/ImportEmployeeModal';
-export * from './employee-list/EmployeeFilterSidebar';
+export * from './employee-list';
 
 // 2. WorkSchedulePage components
 export * from './work-schedule/AddScheduleModal';

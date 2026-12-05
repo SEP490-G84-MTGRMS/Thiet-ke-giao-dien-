@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React from 'react';
 import { X, Eye, EyeOff, User, AlertCircle, CheckCircle2, Loader2, Info } from 'lucide-react';
-import { employeeApi } from '../../api/employeeApi';
-import { getRegistrationPasswordStrength } from '../../../auth/authValidation';
+import { useCreateUserForm } from './useCreateUserForm';
 
 export interface CreateUserModalProps {
   isOpen: boolean;
@@ -16,214 +15,11 @@ export interface CreateUserModalProps {
   onSuccess: (user: { id: string; username: string; role: string; displayName?: string; password?: string }) => void;
 }
 
-export const CreateUserModal: React.FC<CreateUserModalProps> = ({
-  isOpen,
-  onClose,
-  employeeId,
-  employeeName,
-  employeeCode,
-  phone,
-  initialUsername,
-  branchName,
-  deferSave,
-  onSuccess,
-}) => {
-  const [displayName, setDisplayName] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [hasSubmitted, setHasSubmitted] = useState(false);
-
-  const isUpdateMode = Boolean(initialUsername && initialUsername.trim());
-
-  const markTouched = (field: string) => {
-    setTouched((prev) => ({ ...prev, [field]: true }));
-  };
-
-  // Khởi tạo form khi mở modal
-  useEffect(() => {
-    if (!isOpen) return;
-
-    setDisplayName(employeeName || '');
-
-    // Tự động điền số điện thoại theo input của EmployeeFormModal. Nếu số điện thoại chưa điền thì mặc định để trống.
-    if (initialUsername && initialUsername.trim()) {
-      setUsername(initialUsername.trim());
-    } else if (phone && phone.trim()) {
-      setUsername(phone.trim().replace(/[^0-9+]/g, ''));
-    } else {
-      setUsername('');
-    }
-
-    setPassword('');
-    setConfirmPassword('');
-    setShowPassword(false);
-    setShowConfirmPassword(false);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setIsSubmitting(false);
-    setTouched({});
-    setHasSubmitted(false);
-  }, [isOpen, employeeName, phone, initialUsername]);
-
-  // Realtime Inline Validation
-  const displayNameError = useMemo(() => {
-    const trimmed = displayName.trim();
-    if (!trimmed) return 'Tên hiển thị không được để trống.';
-    if (trimmed.length < 2) return 'Tên hiển thị phải từ 2 đến 100 ký tự.';
-    if (displayName.length > 100) return 'Tên hiển thị không vượt quá 100 ký tự.';
-    if (!/^[\p{L}\s'.\-]+$/u.test(trimmed)) {
-      return 'Tên hiển thị không được chứa chữ số hoặc ký tự đặc biệt.';
-    }
-    return null;
-  }, [displayName]);
-
-  const usernameError = useMemo(() => {
-    const trimmed = username.trim();
-    if (!trimmed) return 'Tên đăng nhập không được để trống.';
-    if (trimmed.length < 3) return 'Tên đăng nhập phải từ 3 đến 50 ký tự.';
-    if (trimmed.length > 50) return 'Tên đăng nhập không vượt quá 50 ký tự.';
-    if (/\s/.test(trimmed)) return 'Tên đăng nhập không được chứa khoảng trắng.';
-    if (/[^\x00-\x7F]/.test(trimmed)) {
-      return 'Tên đăng nhập chỉ được nhập chữ cái tiếng Việt không dấu (a-z) và chữ số (0-9).';
-    }
-    if (!/^[a-z0-9._-]+$/i.test(trimmed)) {
-      return 'Tên đăng nhập chỉ gồm chữ cái không dấu (a-z), chữ số (0-9), dấu chấm, gạch dưới (_) hoặc gạch ngang (-).';
-    }
-    return null;
-  }, [username]);
-
-  const passwordError = useMemo(() => {
-    if (!isUpdateMode && !password) return 'Mật khẩu khởi tạo không được để trống.';
-    if (password && getRegistrationPasswordStrength(password) !== 3) {
-      return 'Mật khẩu phải có 8–64 ký tự, gồm chữ hoa, chữ thường, số, ký tự đặc biệt và không có khoảng trắng.';
-    }
-    return null;
-  }, [password, isUpdateMode]);
-
-  const confirmPasswordError = useMemo(() => {
-    if (!isUpdateMode && !confirmPassword) return 'Vui lòng nhập xác nhận mật khẩu.';
-    if ((password || confirmPassword) && password !== confirmPassword) {
-      return 'Xác nhận mật khẩu không trùng khớp với mật khẩu đã nhập.';
-    }
-    return null;
-  }, [password, confirmPassword, isUpdateMode]);
+export const CreateUserModal: React.FC<CreateUserModalProps> = (props) => {
+  const { isOpen, onClose, employeeId, employeeName, employeeCode, branchName } = props;
+  const form = useCreateUserForm(props);
 
   if (!isOpen) return null;
-
-  const validate = (): boolean => {
-    if (displayNameError) {
-      setErrorMessage(displayNameError);
-      return false;
-    }
-    if (usernameError) {
-      setErrorMessage(usernameError);
-      return false;
-    }
-    if (passwordError) {
-      setErrorMessage(passwordError);
-      return false;
-    }
-    if (confirmPasswordError) {
-      setErrorMessage(confirmPasswordError);
-      return false;
-    }
-    return true;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setHasSubmitted(true);
-    if (!validate()) return;
-
-    setErrorMessage(null);
-    setIsSubmitting(true);
-
-    try {
-      const trimmedUsername = username.trim().toLowerCase();
-      const trimmedDisplayName = displayName.trim();
-      const defaultRole = 'STAFF';
-
-      if (employeeId && !deferSave) {
-        let res: { userId: string; username: string; role: string };
-
-        if (isUpdateMode) {
-          try {
-            res = await employeeApi.updateIdentityAccount(employeeId, {
-              username: trimmedUsername,
-              password,
-              role: 'STAFF',
-              displayName: trimmedDisplayName,
-            });
-          } catch (updateErr: any) {
-            res = await employeeApi.createIdentityAccount(employeeId, {
-              username: trimmedUsername,
-              password: password || 'Staff@123456',
-              role: 'STAFF',
-              displayName: trimmedDisplayName,
-            });
-          }
-        } else {
-          res = await employeeApi.createIdentityAccount(employeeId, {
-            username: trimmedUsername,
-            password,
-            role: 'STAFF',
-            displayName: trimmedDisplayName,
-          });
-        }
-
-        setSuccessMessage(isUpdateMode ? 'Cập nhật tài khoản thành công!' : 'Cấp tài khoản đăng nhập thành công!');
-        setTimeout(() => {
-          onSuccess({
-            id: res.userId,
-            username: res.username || trimmedUsername,
-            role: defaultRole,
-            displayName: trimmedDisplayName,
-            password,
-          });
-          onClose();
-        }, 600);
-      } else {
-        // Trường hợp thêm mới nhân viên chưa có ID trong DB: trả về username/role tạm thời
-        setSuccessMessage(isUpdateMode ? 'Cập nhật tài khoản thành công!' : 'Cấp tài khoản thành công!');
-        setTimeout(() => {
-          onSuccess({
-            id: `temp_${Date.now()}`,
-            username: trimmedUsername,
-            role: defaultRole,
-            displayName: trimmedDisplayName,
-            password,
-          });
-          onClose();
-        }, 400);
-      }
-    } catch (err: any) {
-      console.error('Lỗi khi thao tác tài khoản Identity cho nhân viên:', err);
-      const code = err?.response?.data?.errorCode;
-      let msg = err?.response?.data?.message || err?.message || 'Thao tác tài khoản đăng nhập thất bại.';
-
-      if (code === 'DUPLICATE_USERNAME') {
-        msg = `Tên đăng nhập '${username.trim()}' đã có người sử dụng. Vui lòng chọn tên khác!`;
-      } else if (code === 'CONFLICT') {
-        msg = 'Nhân viên này đã được cấp tài khoản đăng nhập trước đó.';
-      } else if (err?.response?.data?.errors) {
-        const errorEntries = Object.entries(err.response.data.errors);
-        if (errorEntries.length > 0) {
-          const firstErr: any = errorEntries[0][1];
-          msg = Array.isArray(firstErr) ? firstErr[0] : String(firstErr);
-        }
-      }
-
-      setErrorMessage(msg);
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <div
@@ -284,10 +80,10 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: '#0F172A' }}>
-                {isUpdateMode ? 'Cập nhật tài khoản đăng nhập' : 'Cấp tài khoản đăng nhập'}
+                {form.isUpdateMode ? 'Cập nhật tài khoản đăng nhập' : 'Cấp tài khoản đăng nhập'}
               </h3>
               <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>
-                {isUpdateMode
+                {form.isUpdateMode
                   ? 'Thay đổi thông tin tài khoản hoặc đặt lại mật khẩu cho nhân viên'
                   : 'Tạo thông tin đăng nhập hệ thống MT-GRMS cho nhân viên'}
               </p>
@@ -296,7 +92,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            disabled={isSubmitting}
+            disabled={form.isSubmitting}
             style={{
               background: 'transparent',
               border: 'none',
@@ -311,7 +107,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
 
         {/* Form Body */}
         <form
-          onSubmit={handleSubmit}
+          onSubmit={form.handleSubmit}
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -355,7 +151,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             )}
 
             {/* Thông báo lỗi */}
-            {errorMessage && (
+            {form.errorMessage && (
               <div
                 style={{
                   padding: '10px 14px',
@@ -370,12 +166,12 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 }}
               >
                 <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-                <span>{errorMessage}</span>
+                <span>{form.errorMessage}</span>
               </div>
             )}
 
             {/* Thông báo thành công */}
-            {successMessage && (
+            {form.successMessage && (
               <div
                 style={{
                   padding: '10px 14px',
@@ -390,7 +186,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 }}
               >
                 <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
-                <span>{successMessage}</span>
+                <span>{form.successMessage}</span>
               </div>
             )}
 
@@ -422,32 +218,32 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 <label style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', margin: 0 }}>
                   Tên hiển thị <span style={{ color: '#EF4444' }}>*</span>
                 </label>
-                <span style={{ fontSize: 11, color: displayName.length > 100 ? '#EF4444' : '#94A3B8' }}>
-                  {displayName.length}/100
+                <span style={{ fontSize: 11, color: form.displayName.length > 100 ? '#EF4444' : '#94A3B8' }}>
+                  {form.displayName.length}/100
                 </span>
               </div>
               <div style={{ position: 'relative' }}>
                 <input
                   type="text"
                   placeholder="VD: Nguyễn Văn A"
-                  value={displayName}
+                  value={form.displayName}
                   maxLength={100}
                   onChange={(e) => {
-                    setDisplayName(e.target.value);
-                    if (!touched.displayName) markTouched('displayName');
-                    if (errorMessage) setErrorMessage(null);
+                    form.setDisplayName(e.target.value);
+                    if (!form.touched.displayName) form.markTouched('displayName');
+                    if (form.errorMessage) form.setErrorMessage(null);
                   }}
                   onBlur={() => {
-                    setDisplayName((prev) => prev.replace(/\s+/g, ' ').trim());
-                    markTouched('displayName');
+                    form.setDisplayName((prev) => prev.replace(/\s+/g, ' ').trim());
+                    form.markTouched('displayName');
                   }}
-                  disabled={isSubmitting}
+                  disabled={form.isSubmitting}
                   required
                   style={{
                     width: '100%',
                     padding: '8.5px 12px',
                     borderRadius: 6,
-                    border: `1px solid ${(touched.displayName || hasSubmitted) && displayNameError ? '#EF4444' : '#CBD5E1'}`,
+                    border: `1px solid ${(form.touched.displayName || form.hasSubmitted) && form.displayNameError ? '#EF4444' : '#CBD5E1'}`,
                     fontSize: 13,
                     color: '#0F172A',
                     boxSizing: 'border-box',
@@ -455,9 +251,9 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                   }}
                 />
               </div>
-              {(touched.displayName || hasSubmitted) && displayNameError && (
+              {(form.touched.displayName || form.hasSubmitted) && form.displayNameError && (
                 <div style={{ fontSize: 12, color: '#DC2626', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span>•</span> {displayNameError}
+                  <span>•</span> {form.displayNameError}
                 </div>
               )}
             </div>
@@ -468,29 +264,29 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 <label style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', margin: 0 }}>
                   Tên đăng nhập <span style={{ color: '#EF4444' }}>*</span>
                 </label>
-                <span style={{ fontSize: 11, color: username.length > 50 ? '#EF4444' : '#94A3B8' }}>
-                  {username.length}/50
+                <span style={{ fontSize: 11, color: form.username.length > 50 ? '#EF4444' : '#94A3B8' }}>
+                  {form.username.length}/50
                 </span>
               </div>
               <div style={{ position: 'relative' }}>
                 <input
                   type="text"
                   placeholder="VD: cashier_lan hoặc nv001"
-                  value={username}
+                  value={form.username}
                   maxLength={50}
                   onChange={(e) => {
-                    setUsername(e.target.value.toLowerCase());
-                    if (!touched.username) markTouched('username');
-                    if (errorMessage) setErrorMessage(null);
+                    form.setUsername(e.target.value.toLowerCase());
+                    if (!form.touched.username) form.markTouched('username');
+                    if (form.errorMessage) form.setErrorMessage(null);
                   }}
-                  onBlur={() => markTouched('username')}
-                  disabled={isSubmitting}
+                  onBlur={() => form.markTouched('username')}
+                  disabled={form.isSubmitting}
                   required
                   style={{
                     width: '100%',
                     padding: '8.5px 12px',
                     borderRadius: 6,
-                    border: `1px solid ${(touched.username || hasSubmitted) && usernameError ? '#EF4444' : '#CBD5E1'}`,
+                    border: `1px solid ${(form.touched.username || form.hasSubmitted) && form.usernameError ? '#EF4444' : '#CBD5E1'}`,
                     fontSize: 13,
                     color: '#0F172A',
                     boxSizing: 'border-box',
@@ -498,9 +294,9 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                   }}
                 />
               </div>
-              {(touched.username || hasSubmitted) && usernameError ? (
+              {(form.touched.username || form.hasSubmitted) && form.usernameError ? (
                 <div style={{ fontSize: 12, color: '#DC2626', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span>•</span> {usernameError}
+                  <span>•</span> {form.usernameError}
                 </div>
               ) : (
                 <span style={{ fontSize: 11, color: '#64748B', marginTop: 4, display: 'block' }}>
@@ -513,40 +309,40 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
                 <label style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', margin: 0 }}>
-                  {isUpdateMode ? 'Mật khẩu mới' : 'Mật khẩu khởi tạo'}{' '}
-                  {!isUpdateMode ? (
+                  {form.isUpdateMode ? 'Mật khẩu mới' : 'Mật khẩu khởi tạo'}{' '}
+                  {!form.isUpdateMode ? (
                     <span style={{ color: '#EF4444' }}>*</span>
                   ) : (
                     <span style={{ fontSize: 11, fontWeight: 400, color: '#64748B' }}>(Để trống nếu không đổi)</span>
                   )}
                 </label>
-                <span style={{ fontSize: 11, color: password.length > 64 ? '#EF4444' : '#94A3B8' }}>
-                  {password.length}/64
+                <span style={{ fontSize: 11, color: form.password.length > 64 ? '#EF4444' : '#94A3B8' }}>
+                  {form.password.length}/64
                 </span>
               </div>
               <div style={{ position: 'relative' }}>
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type={form.showPassword ? 'text' : 'password'}
                   placeholder={
-                    isUpdateMode
+                    form.isUpdateMode
                       ? 'Nhập mật khẩu mới nếu muốn thay đổi'
                       : '8–64 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt'
                   }
-                  value={password}
+                  value={form.password}
                   maxLength={64}
                   onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (!touched.password) markTouched('password');
-                    if (errorMessage) setErrorMessage(null);
+                    form.setPassword(e.target.value);
+                    if (!form.touched.password) form.markTouched('password');
+                    if (form.errorMessage) form.setErrorMessage(null);
                   }}
-                  onBlur={() => markTouched('password')}
-                  disabled={isSubmitting}
-                  required={!isUpdateMode}
+                  onBlur={() => form.markTouched('password')}
+                  disabled={form.isSubmitting}
+                  required={!form.isUpdateMode}
                   style={{
                     width: '100%',
                     padding: '8.5px 36px 8.5px 12px',
                     borderRadius: 6,
-                    border: `1px solid ${(touched.password || hasSubmitted) && passwordError ? '#EF4444' : '#CBD5E1'}`,
+                    border: `1px solid ${(form.touched.password || form.hasSubmitted) && form.passwordError ? '#EF4444' : '#CBD5E1'}`,
                     fontSize: 13,
                     color: '#0F172A',
                     boxSizing: 'border-box',
@@ -555,7 +351,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
+                  onClick={() => form.setShowPassword((prev) => !prev)}
                   style={{
                     position: 'absolute',
                     right: 8,
@@ -569,12 +365,12 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                   }}
                   tabIndex={-1}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {form.showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              {(touched.password || hasSubmitted) && passwordError ? (
+              {(form.touched.password || form.hasSubmitted) && form.passwordError ? (
                 <div style={{ fontSize: 12, color: '#DC2626', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span>•</span> {passwordError}
+                  <span>•</span> {form.passwordError}
                 </div>
               ) : (
                 <span style={{ fontSize: 11, color: '#64748B', marginTop: 4, display: 'block' }}>
@@ -587,32 +383,32 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
                 <label style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', margin: 0 }}>
-                  {isUpdateMode ? 'Xác nhận mật khẩu mới' : 'Xác nhận mật khẩu'}{' '}
-                  {!isUpdateMode && <span style={{ color: '#EF4444' }}>*</span>}
+                  {form.isUpdateMode ? 'Xác nhận mật khẩu mới' : 'Xác nhận mật khẩu'}{' '}
+                  {!form.isUpdateMode && <span style={{ color: '#EF4444' }}>*</span>}
                 </label>
-                <span style={{ fontSize: 11, color: confirmPassword.length > 64 ? '#EF4444' : '#94A3B8' }}>
-                  {confirmPassword.length}/64
+                <span style={{ fontSize: 11, color: form.confirmPassword.length > 64 ? '#EF4444' : '#94A3B8' }}>
+                  {form.confirmPassword.length}/64
                 </span>
               </div>
               <div style={{ position: 'relative' }}>
                 <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  placeholder={isUpdateMode ? 'Nhập lại mật khẩu mới nếu thay đổi' : 'Nhập lại mật khẩu khởi tạo'}
-                  value={confirmPassword}
+                  type={form.showConfirmPassword ? 'text' : 'password'}
+                  placeholder={form.isUpdateMode ? 'Nhập lại mật khẩu mới nếu thay đổi' : 'Nhập lại mật khẩu khởi tạo'}
+                  value={form.confirmPassword}
                   maxLength={64}
                   onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (!touched.confirmPassword) markTouched('confirmPassword');
-                    if (errorMessage) setErrorMessage(null);
+                    form.setConfirmPassword(e.target.value);
+                    if (!form.touched.confirmPassword) form.markTouched('confirmPassword');
+                    if (form.errorMessage) form.setErrorMessage(null);
                   }}
-                  onBlur={() => markTouched('confirmPassword')}
-                  disabled={isSubmitting}
-                  required={!isUpdateMode}
+                  onBlur={() => form.markTouched('confirmPassword')}
+                  disabled={form.isSubmitting}
+                  required={!form.isUpdateMode}
                   style={{
                     width: '100%',
                     padding: '8.5px 36px 8.5px 12px',
                     borderRadius: 6,
-                    border: `1px solid ${(touched.confirmPassword || hasSubmitted) && confirmPasswordError ? '#EF4444' : '#CBD5E1'}`,
+                    border: `1px solid ${(form.touched.confirmPassword || form.hasSubmitted) && form.confirmPasswordError ? '#EF4444' : '#CBD5E1'}`,
                     fontSize: 13,
                     color: '#0F172A',
                     boxSizing: 'border-box',
@@ -621,7 +417,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 />
                 <button
                   type="button"
-                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  onClick={() => form.setShowConfirmPassword((prev) => !prev)}
                   style={{
                     position: 'absolute',
                     right: 8,
@@ -635,12 +431,12 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                   }}
                   tabIndex={-1}
                 >
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {form.showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              {(touched.confirmPassword || hasSubmitted) && confirmPasswordError && (
+              {(form.touched.confirmPassword || form.hasSubmitted) && form.confirmPasswordError && (
                 <div style={{ fontSize: 12, color: '#DC2626', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <span>•</span> {confirmPasswordError}
+                  <span>•</span> {form.confirmPasswordError}
                 </div>
               )}
             </div>
@@ -662,7 +458,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              disabled={isSubmitting}
+              disabled={form.isSubmitting}
               style={{
                 padding: '8.5px 16px',
                 borderRadius: 6,
@@ -678,7 +474,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={form.isSubmitting}
               style={{
                 padding: '8.5px 20px',
                 borderRadius: 6,
@@ -694,11 +490,11 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 boxShadow: '0 2px 4px rgba(15, 118, 110, 0.2)',
               }}
             >
-              {isSubmitting && <Loader2 size={15} className="animate-spin" />}
+              {form.isSubmitting && <Loader2 size={15} className="animate-spin" />}
               <span>
-                {isSubmitting
-                  ? (isUpdateMode ? 'Đang cập nhật...' : 'Đang cấp tài khoản...')
-                  : (isUpdateMode ? 'Lưu thay đổi' : 'Cấp tài khoản')}
+                {form.isSubmitting
+                  ? (form.isUpdateMode ? 'Đang cập nhật...' : 'Đang cấp tài khoản...')
+                  : (form.isUpdateMode ? 'Lưu thay đổi' : 'Cấp tài khoản')}
               </span>
             </button>
           </div>

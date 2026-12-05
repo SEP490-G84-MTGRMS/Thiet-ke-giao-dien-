@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { CreateUserModal } from '../components/employee-list/CreateUserModal';
+import { CreateUserModal } from '../components/employee-list/identity-account/CreateUserModal';
 import { employeeApi } from '../api/employeeApi';
 
 vi.mock('../api/employeeApi', () => ({
